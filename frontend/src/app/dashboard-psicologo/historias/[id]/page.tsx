@@ -4,6 +4,12 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../../../../../lib/supabase";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import SelectorCIE10 from "../../../../components/SelectorCIE10";
+
+interface FormulariosMsp {
+  diagnostico_cie10?: string;
+  [key: string]: unknown;
+}
 
 interface HistoriaDetalle {
   id: string;
@@ -11,6 +17,7 @@ interface HistoriaDetalle {
   antecedentes: string;
   evaluacion: string;
   plan_tratamiento: string;
+  formularios_msp?: FormulariosMsp | null;
   actualizado_en: string;
   pacientes?: {
     nombres: string;
@@ -49,6 +56,7 @@ export default function ExpedienteClinicoMSP() {
   const [cargandoEvoluciones, setCargandoEvoluciones] = useState(false);
   const [modalNuevaEvolucion, setModalNuevaEvolucion] = useState(false);
   const [guardandoEvolucion, setGuardandoEvolucion] = useState(false);
+  const [diagnosticoSesionCie10, setDiagnosticoSesionCie10] = useState("");
 
   const [nuevaEvolucion, setNuevaEvolucion] = useState({
     fecha: "",
@@ -125,11 +133,28 @@ export default function ExpedienteClinicoMSP() {
     inicializarDatos();
   }, [id, cargarHistoria, cargarEvoluciones]);
 
+  const abrirModalSesion = () => {
+    setDiagnosticoSesionCie10(
+      historia?.formularios_msp?.diagnostico_cie10 || "",
+    );
+    setModalNuevaEvolucion(true);
+  };
+
   const guardarCambiosHCU = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!historia) return alert("Error: No existe el documento HCU base.");
     setGuardando(true);
     try {
+      const mspActual =
+        historia.formularios_msp && typeof historia.formularios_msp === "object"
+          ? historia.formularios_msp
+          : {};
+      const cie10Limpio = (mspActual.diagnostico_cie10 || "").trim();
+      const formulariosMspGuardar =
+        Object.keys(mspActual).length > 0 || cie10Limpio
+          ? { ...mspActual, diagnostico_cie10: cie10Limpio }
+          : null;
+
       const { error } = await supabase
         .from("historias_clinicas")
         .update({
@@ -137,6 +162,7 @@ export default function ExpedienteClinicoMSP() {
           antecedentes: historia.antecedentes,
           evaluacion: historia.evaluacion,
           plan_tratamiento: historia.plan_tratamiento,
+          formularios_msp: formulariosMspGuardar,
           actualizado_en: new Date().toISOString(),
         })
         .eq("id", id);
@@ -179,6 +205,32 @@ export default function ExpedienteClinicoMSP() {
 
       if (error) throw error;
 
+      // Si el psicólogo asignó o actualizó el diagnóstico CIE-10 durante la sesión, lo sincronizamos en el expediente base
+      const dxActual = (
+        historia?.formularios_msp?.diagnostico_cie10 || ""
+      ).trim();
+      const dxNuevo = diagnosticoSesionCie10.trim();
+      if (historia && dxNuevo !== dxActual) {
+        const mspActual =
+          historia.formularios_msp &&
+          typeof historia.formularios_msp === "object"
+            ? historia.formularios_msp
+            : {};
+        const nuevoMsp = { ...mspActual, diagnostico_cie10: dxNuevo };
+
+        const { error: errDx } = await supabase
+          .from("historias_clinicas")
+          .update({
+            formularios_msp: nuevoMsp,
+            actualizado_en: new Date().toISOString(),
+          })
+          .eq("id", id);
+
+        if (!errDx) {
+          setHistoria({ ...historia, formularios_msp: nuevoMsp });
+        }
+      }
+
       setModalNuevaEvolucion(false);
       setNuevaEvolucion({
         ...nuevaEvolucion,
@@ -206,6 +258,9 @@ export default function ExpedienteClinicoMSP() {
     );
 
   if (!historia) return null;
+
+  const diagnosticoBaseCie10 =
+    historia.formularios_msp?.diagnostico_cie10 || "";
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans pb-12 relative">
@@ -242,20 +297,25 @@ export default function ExpedienteClinicoMSP() {
                     ACTIVO
                   </span>
                 </div>
-                <div className="flex gap-4 mt-2 text-sm text-slate-500 font-medium">
+                <div className="flex flex-wrap items-center gap-3 mt-2 text-sm text-slate-500 font-medium">
                   <span className="flex items-center gap-1">
                     🆔 HCU: {id.split("-")[0].toUpperCase()}
                   </span>
                   <span className="flex items-center gap-1">
                     📱 {historia.pacientes?.telefono || "N/A"}
                   </span>
+                  {diagnosticoBaseCie10 ? (
+                    <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-md">
+                      CIE-10: {diagnosticoBaseCie10}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
 
             <div className="hidden md:flex gap-3">
               <button
-                onClick={() => setModalNuevaEvolucion(true)}
+                onClick={abrirModalSesion}
                 className="px-4 py-2 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition text-sm flex items-center gap-2 shadow-sm"
               >
                 Nueva Sesión
@@ -292,7 +352,7 @@ export default function ExpedienteClinicoMSP() {
                 </h2>
               </div>
               <button
-                onClick={() => setModalNuevaEvolucion(true)}
+                onClick={abrirModalSesion}
                 className="md:hidden px-4 py-2 bg-indigo-600 text-white font-bold rounded-lg text-sm"
               >
                 + Sesión
@@ -477,6 +537,31 @@ export default function ExpedienteClinicoMSP() {
               </div>
             </div>
 
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200">
+              <div className="bg-slate-50 px-6 py-4 border-b border-slate-200 rounded-t-2xl">
+                <h2 className="text-lg font-black text-slate-800">
+                  I. Impresión Diagnóstica Principal (CIE-10)
+                </h2>
+              </div>
+              <div className="p-6">
+                <SelectorCIE10
+                  label="Código y Diagnóstico CIE-10 (Salud Mental)"
+                  value={diagnosticoBaseCie10}
+                  onChange={(val) =>
+                    setHistoria({
+                      ...historia,
+                      formularios_msp: {
+                        ...(historia.formularios_msp || {}),
+                        diagnostico_cie10: val,
+                      },
+                    })
+                  }
+                  rol="psicologo"
+                  helperText="Filtra inicialmente en Capítulo F y factores psicosociales. Sincronizado con la app móvil."
+                />
+              </div>
+            </div>
+
             <div className="flex justify-end sticky bottom-6 z-10">
               <button
                 type="submit"
@@ -632,6 +717,14 @@ export default function ExpedienteClinicoMSP() {
                   ></textarea>
                 </div>
               </div>
+
+              <SelectorCIE10
+                label="Diagnóstico CIE-10 del Expediente (Opcional)"
+                value={diagnosticoSesionCie10}
+                onChange={setDiagnosticoSesionCie10}
+                rol="psicologo"
+                helperText="Si modificas este campo, el diagnóstico principal de la historia clínica se actualizará automáticamente al guardar la sesión."
+              />
 
               <div className="flex justify-end pt-6">
                 <button

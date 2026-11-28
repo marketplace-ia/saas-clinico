@@ -3,11 +3,17 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../../../../lib/supabase";
 import Link from "next/link";
+import SelectorCIE10 from "../../../components/SelectorCIE10";
 
 interface Paciente {
   id: string;
   nombres: string;
   apellidos: string;
+}
+
+interface FormulariosMsp {
+  diagnostico_cie10?: string;
+  [key: string]: unknown;
 }
 
 interface Historia {
@@ -17,6 +23,7 @@ interface Historia {
   antecedentes: string;
   evaluacion: string;
   plan_tratamiento: string;
+  formularios_msp?: FormulariosMsp | null;
   actualizado_en: string;
   pacientes?: {
     nombres: string;
@@ -37,6 +44,7 @@ export default function HistoriasPage() {
     antecedentes: "",
     evaluacion: "",
     plan_tratamiento: "",
+    diagnostico_cie10: "",
   });
 
   const cargarDatos = useCallback(async () => {
@@ -120,6 +128,8 @@ export default function HistoriasPage() {
         return;
       }
 
+      const cie10Limpio = nuevaHistoria.diagnostico_cie10.trim();
+
       const { error } = await supabase.from("historias_clinicas").insert([
         {
           tenant_id: tu.tenant_id,
@@ -129,6 +139,9 @@ export default function HistoriasPage() {
           antecedentes: nuevaHistoria.antecedentes,
           evaluacion: nuevaHistoria.evaluacion,
           plan_tratamiento: nuevaHistoria.plan_tratamiento,
+          formularios_msp: cie10Limpio
+            ? { diagnostico_cie10: cie10Limpio }
+            : null,
         },
       ]);
 
@@ -140,6 +153,7 @@ export default function HistoriasPage() {
         antecedentes: "",
         evaluacion: "",
         plan_tratamiento: "",
+        diagnostico_cie10: "",
       });
       setModalAbierto(false);
       cargarDatos();
@@ -185,47 +199,60 @@ export default function HistoriasPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {historias.map((historia) => (
-            <div
-              key={historia.id}
-              className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col hover:shadow-md transition-shadow"
-            >
-              <div className="flex justify-between items-center mb-4 border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-indigo-100 text-indigo-700 rounded-xl flex items-center justify-center font-black uppercase">
-                    {historia.pacientes?.nombres?.charAt(0) || "?"}
+          {historias.map((historia) => {
+            const dxCie10 = historia.formularios_msp?.diagnostico_cie10;
+            return (
+              <div
+                key={historia.id}
+                className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex flex-col hover:shadow-md transition-shadow"
+              >
+                <div className="flex justify-between items-center mb-4 border-b border-slate-100 pb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-indigo-100 text-indigo-700 rounded-xl flex items-center justify-center font-black uppercase">
+                      {historia.pacientes?.nombres?.charAt(0) || "?"}
+                    </div>
+                    <h3 className="font-bold text-slate-900 leading-tight">
+                      {historia.pacientes
+                        ? `${historia.pacientes.nombres} ${historia.pacientes.apellidos}`
+                        : "Paciente Desconocido"}
+                    </h3>
                   </div>
-                  <h3 className="font-bold text-slate-900 leading-tight">
-                    {historia.pacientes
-                      ? `${historia.pacientes.nombres} ${historia.pacientes.apellidos}`
-                      : "Paciente Desconocido"}
-                  </h3>
                 </div>
-              </div>
-              <div className="space-y-3 flex-1 mb-4">
-                <div>
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                    Motivo de consulta
+                <div className="space-y-3 flex-1 mb-4">
+                  <div>
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Motivo de consulta
+                    </span>
+                    <p className="text-sm font-medium text-slate-700 line-clamp-2">
+                      {historia.motivo_consulta || "No especificado"}
+                    </p>
+                  </div>
+                  {dxCie10 ? (
+                    <div>
+                      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                        Diagnóstico CIE-10
+                      </span>
+                      <p className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg px-2.5 py-1.5 line-clamp-2">
+                        {dxCie10}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="pt-4 border-t border-slate-100 flex justify-between items-center">
+                  <span className="text-xs font-bold text-slate-400">
+                    Actualizado:{" "}
+                    {new Date(historia.actualizado_en).toLocaleDateString()}
                   </span>
-                  <p className="text-sm font-medium text-slate-700 line-clamp-2">
-                    {historia.motivo_consulta || "No especificado"}
-                  </p>
+                  <Link
+                    href={`/dashboard-psicologo/historias/${historia.id}`}
+                    className="text-indigo-600 text-sm font-bold hover:underline flex items-center gap-1"
+                  >
+                    Abrir Expediente
+                  </Link>
                 </div>
               </div>
-              <div className="pt-4 border-t border-slate-100 flex justify-between items-center">
-                <span className="text-xs font-bold text-slate-400">
-                  Actualizado:{" "}
-                  {new Date(historia.actualizado_en).toLocaleDateString()}
-                </span>
-                <Link
-                  href={`/dashboard-psicologo/historias/${historia.id}`}
-                  className="text-indigo-600 text-sm font-bold hover:underline flex items-center gap-1"
-                >
-                  Abrir Expediente
-                </Link>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -288,6 +315,20 @@ export default function HistoriasPage() {
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-slate-700 font-medium resize-none"
                 ></textarea>
               </div>
+
+              <SelectorCIE10
+                label="Impresión Diagnóstica Inicial (CIE-10)"
+                value={nuevaHistoria.diagnostico_cie10}
+                onChange={(val) =>
+                  setNuevaHistoria({
+                    ...nuevaHistoria,
+                    diagnostico_cie10: val,
+                  })
+                }
+                rol="psicologo"
+                helperText="Opcional. Filtra primero en Salud Mental (Capítulo F y factores psicosociales) con acceso al catálogo completo."
+              />
+
               <div className="flex justify-end pt-4 border-t border-slate-100">
                 <button
                   type="submit"

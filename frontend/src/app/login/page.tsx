@@ -128,10 +128,16 @@ export default function LoginPage() {
       setCargando(true);
 
       const searchParams = new URLSearchParams(window.location.search);
-      const returnTo = searchParams.get("returnTo");
+      const returnToRaw = searchParams.get("returnTo");
+      const returnToSeguro =
+        returnToRaw &&
+        returnToRaw.startsWith("/") &&
+        !returnToRaw.startsWith("//")
+          ? returnToRaw
+          : null;
 
       if (userEmail === "pinedaesteban535@gmail.com") {
-        window.location.href = returnTo || "/admin/verificaciones";
+        window.location.href = returnToSeguro || "/admin/verificaciones";
         return;
       }
 
@@ -142,11 +148,13 @@ export default function LoginPage() {
           .eq("correo", userEmail)
           .maybeSingle();
 
-        // 🟢 EL GUARDIÁN DE PACIENTES: Bloquea a Psicólogos y Secretarias
+        // 🟢 EL GUARDIÁN DE PACIENTES: Bloquea a Psicólogos, Médicos y Secretarias
         if (
           data &&
           data.rol &&
-          (data.rol === "psicologo" || data.rol === "secretaria")
+          (data.rol === "psicologo" ||
+            data.rol === "medico" ||
+            data.rol === "secretaria")
         ) {
           await supabase.auth.signOut();
           setError(t.staffError);
@@ -154,16 +162,10 @@ export default function LoginPage() {
           return;
         }
 
-        let rutaDestino = "/dashboard-paciente";
-
-        if (returnTo && returnTo.startsWith("/")) {
-          rutaDestino = returnTo;
-        }
-
-        window.location.href = rutaDestino;
+        window.location.href = returnToSeguro || "/dashboard-paciente";
       } catch (e) {
         console.error("Error validando rol:", e);
-        window.location.href = returnTo || "/dashboard-paciente";
+        window.location.href = returnToSeguro || "/dashboard-paciente";
       }
     };
 
@@ -263,7 +265,10 @@ export default function LoginPage() {
         <div className="bg-white dark:bg-[#111] py-8 px-6 shadow-xl rounded-3xl border border-slate-200 dark:border-white/10 sm:px-10 transition-colors duration-300">
           <form className="space-y-6" onSubmit={handleLogin}>
             {error && (
-              <div className="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-4 rounded-xl text-sm font-bold border border-red-100 dark:border-red-500/30">
+              <div
+                role="alert"
+                className="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-4 rounded-xl text-sm font-bold border border-red-100 dark:border-red-500/30"
+              >
                 {error}
               </div>
             )}

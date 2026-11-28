@@ -107,16 +107,16 @@ export default function DashboardMedico() {
           .from("tenant_users")
           .select("tenant_id")
           .eq("usuario_id", session.user.id)
-          .single();
+          .maybeSingle();
 
         if (tu && montado) {
           const { data: sub } = await supabase
             .from("tenant_subscriptions")
             .select(`estado, plan_id, planes ( nombre )`)
             .eq("tenant_id", tu.tenant_id)
-            .single();
+            .maybeSingle();
 
-          if (sub) {
+          if (sub && montado) {
             const suscripcionData = sub as unknown as SubResponse;
             const dataPlanes = suscripcionData.planes;
             let nombreDelPlan = "Gratuito";
@@ -160,7 +160,7 @@ export default function DashboardMedico() {
       }
     };
 
-    cargarDatosDashboard();
+    void cargarDatosDashboard();
 
     return () => {
       montado = false;
@@ -216,7 +216,7 @@ export default function DashboardMedico() {
         .from("tenant_users")
         .select("tenant_id")
         .eq("usuario_id", session.user.id)
-        .single();
+        .maybeSingle();
       if (!tu) throw new Error("No tienes una clínica asignada.");
 
       const horaInicioObj = new Date(`2000-01-01T${formulario.hora}`);
@@ -244,8 +244,9 @@ export default function DashboardMedico() {
       });
       setMostrarModalCita(false);
       window.location.reload();
-    } catch {
-      alert(`⚠️ Error al agendar.`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Error al agendar.";
+      alert(`⚠️ ${msg}`);
     } finally {
       setGuardandoCita(false);
     }

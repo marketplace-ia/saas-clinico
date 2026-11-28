@@ -22,11 +22,15 @@ export default function DashboardMedicoLayout({
   const [estadoSaaS, setEstadoSaaS] = useState<string | null>(null);
 
   useEffect(() => {
+    let activo = true;
+
     const revisarAccesoCompleto = async () => {
       try {
         const {
           data: { session },
         } = await supabase.auth.getSession();
+
+        if (!activo) return;
 
         if (!session) {
           router.push("/login");
@@ -51,9 +55,11 @@ export default function DashboardMedicoLayout({
           .from("perfil_medico")
           .select("estado_verificacion, url_documento")
           .eq("medico_id", session.user.id)
-          .single();
+          .maybeSingle();
 
-        if (perfilError && perfilError.code !== "PGRST116") {
+        if (!activo) return;
+
+        if (perfilError) {
           console.error("Error crítico de BD en Layout Médico:", perfilError);
           setEstadoValidacion("pendiente");
           setTieneDocs(false);
@@ -67,16 +73,18 @@ export default function DashboardMedicoLayout({
               .select("tenant_id")
               .eq("usuario_id", session.user.id)
               .eq("activo", true)
-              .single();
+              .maybeSingle();
+
+            if (!activo) return;
 
             if (tu) {
               const { data: sub } = await supabase
                 .from("tenant_subscriptions")
                 .select("estado")
                 .eq("tenant_id", tu.tenant_id)
-                .single();
+                .maybeSingle();
 
-              if (sub) setEstadoSaaS(sub.estado);
+              if (activo && sub) setEstadoSaaS(sub.estado);
             }
           }
         } else {
@@ -86,11 +94,15 @@ export default function DashboardMedicoLayout({
       } catch (error) {
         console.error("Error validando acceso general médico:", error);
       } finally {
-        setCargando(false);
+        if (activo) setCargando(false);
       }
     };
 
-    revisarAccesoCompleto();
+    void revisarAccesoCompleto();
+
+    return () => {
+      activo = false;
+    };
   }, [router]);
 
   const cerrarSesion = async () => {

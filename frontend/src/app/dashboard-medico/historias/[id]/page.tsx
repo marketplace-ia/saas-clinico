@@ -4,6 +4,12 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../../../../../lib/supabase";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import SelectorCIE10 from "../../../../components/SelectorCIE10";
+
+interface FormulariosMsp {
+  diagnostico_cie10?: string;
+  [key: string]: unknown;
+}
 
 interface HistoriaDetalle {
   id: string;
@@ -11,6 +17,7 @@ interface HistoriaDetalle {
   antecedentes: string;
   evaluacion: string; // Se usa como Examen Físico Inicial
   plan_tratamiento: string;
+  formularios_msp?: FormulariosMsp | null;
   actualizado_en: string;
   pacientes?: {
     nombres: string;
@@ -130,6 +137,16 @@ export default function ExpedienteMedicoMSP() {
     if (!historia) return;
     setGuardando(true);
     try {
+      const mspActual =
+        historia.formularios_msp && typeof historia.formularios_msp === "object"
+          ? historia.formularios_msp
+          : {};
+      const cie10Limpio = (mspActual.diagnostico_cie10 || "").trim();
+      const formulariosMspGuardar =
+        Object.keys(mspActual).length > 0 || cie10Limpio
+          ? { ...mspActual, diagnostico_cie10: cie10Limpio }
+          : null;
+
       const { error } = await supabase
         .from("historias_clinicas")
         .update({
@@ -137,6 +154,7 @@ export default function ExpedienteMedicoMSP() {
           antecedentes: historia.antecedentes,
           evaluacion: historia.evaluacion,
           plan_tratamiento: historia.plan_tratamiento,
+          formularios_msp: formulariosMspGuardar,
           actualizado_en: new Date().toISOString(),
         })
         .eq("id", id);
@@ -206,6 +224,9 @@ export default function ExpedienteMedicoMSP() {
 
   if (!historia) return null;
 
+  const diagnosticoBaseCie10 =
+    historia.formularios_msp?.diagnostico_cie10 || "";
+
   return (
     <div className="min-h-screen bg-slate-50 font-sans pb-12 relative">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
@@ -238,10 +259,15 @@ export default function ExpedienteMedicoMSP() {
                       : "Paciente Desconocido"}
                   </h1>
                 </div>
-                <div className="flex gap-4 mt-2 text-sm text-slate-500 font-medium">
+                <div className="flex flex-wrap items-center gap-3 mt-2 text-sm text-slate-500 font-medium">
                   <span className="flex items-center gap-1">
                     🆔 HCU: {id.split("-")[0].toUpperCase()}
                   </span>
+                  {diagnosticoBaseCie10 ? (
+                    <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2.5 py-0.5 rounded-md">
+                      CIE-10: {diagnosticoBaseCie10}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -438,6 +464,30 @@ export default function ExpedienteMedicoMSP() {
                 ></textarea>
               </div>
             </div>
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200">
+              <div className="bg-slate-50 px-6 py-4 border-b border-slate-200 rounded-t-2xl">
+                <h2 className="text-lg font-black text-slate-800">
+                  J. Diagnóstico Principal / Base (CIE-10)
+                </h2>
+              </div>
+              <div className="p-6">
+                <SelectorCIE10
+                  label="Código y Diagnóstico CIE-10"
+                  value={diagnosticoBaseCie10}
+                  onChange={(val) =>
+                    setHistoria({
+                      ...historia,
+                      formularios_msp: {
+                        ...(historia.formularios_msp || {}),
+                        diagnostico_cie10: val,
+                      },
+                    })
+                  }
+                  rol="medico"
+                  helperText="Sincronizado automáticamente con la app móvil y el listado de expedientes MSP 002."
+                />
+              </div>
+            </div>
             <div className="flex justify-end sticky bottom-6 z-10">
               <button
                 type="submit"
@@ -564,22 +614,19 @@ export default function ExpedienteMedicoMSP() {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div>
-                  <label className="flex text-sm font-bold text-slate-700 mb-2">
-                    Diagnóstico (CIE-10) *
-                  </label>
-                  <textarea
+                  <SelectorCIE10
+                    label="Diagnóstico (CIE-10)"
                     required
-                    rows={3}
                     value={nuevaConsulta.intervencion_tecnicas}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       setNuevaConsulta({
                         ...nuevaConsulta,
-                        intervencion_tecnicas: e.target.value,
+                        intervencion_tecnicas: val,
                       })
                     }
+                    rol="medico"
                     placeholder="Ej: J01.9 - Sinusitis aguda, no especificada"
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none text-sm resize-none"
-                  ></textarea>
+                  />
                 </div>
                 <div>
                   <label className="flex text-sm font-bold text-slate-700 mb-2">

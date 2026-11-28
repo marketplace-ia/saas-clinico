@@ -13,7 +13,8 @@ interface Paciente {
   email?: string | null;
   telefono?: string | null;
   identificacion?: string | null;
-  creado_el: string;
+  estado?: string | null;
+  creado_en?: string | null;
   fecha_nacimiento?: string | null;
 }
 
@@ -21,6 +22,13 @@ type SubResponse = {
   estado: string;
   plan_id: string;
   planes: { nombre: string } | { nombre: string }[] | null;
+};
+
+type SupabaseErrorLike = {
+  message?: string;
+  code?: string;
+  details?: string;
+  hint?: string;
 };
 
 export default function PacientesMedicoPage() {
@@ -56,7 +64,7 @@ export default function PacientesMedicoPage() {
       const { data: dataPacientes, error: errPacientes } = await supabase
         .from("pacientes")
         .select("*")
-        .eq("medico_id", session.user.id) // 🟢 Adaptado a médico
+        .eq("medico_id", session.user.id)
         .order("apellidos", { ascending: true });
 
       if (errPacientes) throw errPacientes;
@@ -94,7 +102,10 @@ export default function PacientesMedicoPage() {
         setPlanActual(nombreDelPlan);
       }
     } catch (error: unknown) {
-      console.error("Error cargando pacientes:", error);
+      const err = error as SupabaseErrorLike;
+      console.error(
+        `Error cargando pacientes (${err?.code ?? "SIN_CODIGO"}): ${err?.message ?? String(error)}`,
+      );
     } finally {
       setCargando(false);
     }
@@ -157,18 +168,19 @@ export default function PacientesMedicoPage() {
 
       if (tu) tenantIdDestino = tu.tenant_id;
 
-      const nombreCompletoArmado = `${nuevoPaciente.nombres.trim()} ${nuevoPaciente.apellidos.trim()}`;
+      const nombreCompletoArmado =
+        `${nuevoPaciente.nombres.trim()} ${nuevoPaciente.apellidos.trim()}`.trim();
 
       const { error } = await supabase.from("pacientes").insert([
         {
           tenant_id: tenantIdDestino,
-          medico_id: session.user.id, // 🟢 Adaptado a médico
-          nombres: nuevoPaciente.nombres,
-          apellidos: nuevoPaciente.apellidos,
+          medico_id: session.user.id,
+          nombres: nuevoPaciente.nombres.trim(),
+          apellidos: nuevoPaciente.apellidos.trim(),
           nombre_completo: nombreCompletoArmado,
-          identificacion: nuevoPaciente.identificacion || null,
-          email: nuevoPaciente.email || null,
-          telefono: nuevoPaciente.telefono || null,
+          identificacion: nuevoPaciente.identificacion.trim() || null,
+          email: nuevoPaciente.email.trim() || null,
+          telefono: nuevoPaciente.telefono.trim() || null,
           fecha_nacimiento: nuevoPaciente.fecha_nacimiento || null,
         },
       ]);
@@ -184,18 +196,21 @@ export default function PacientesMedicoPage() {
         fecha_nacimiento: "",
       });
       setModalAbierto(false);
-      cargarPacientes();
+      await cargarPacientes();
     } catch (error: unknown) {
-      alert(
-        `Error al guardar: ${error instanceof Error ? error.message : "Error desconocido"}`,
-      );
+      const err = error as SupabaseErrorLike;
+      const mensaje =
+        error instanceof Error
+          ? error.message
+          : err?.message || "Error desconocido";
+      alert(`Error al guardar: ${mensaje}`);
     } finally {
       setGuardando(false);
     }
   };
 
   const pacientesFiltrados = pacientes.filter((p) =>
-    `${p.nombres || ""} ${p.apellidos || ""} ${p.nombre_completo || ""}`
+    `${p.nombres || ""} ${p.apellidos || ""} ${p.nombre_completo || ""} ${p.identificacion || ""}`
       .toLowerCase()
       .includes(busqueda.toLowerCase()),
   );
@@ -272,7 +287,7 @@ export default function PacientesMedicoPage() {
         </div>
         <input
           type="text"
-          placeholder="Buscar paciente por nombre o apellido..."
+          placeholder="Buscar paciente por nombre, apellido o cédula..."
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
           className="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 transition-all font-medium text-slate-700 shadow-sm"
@@ -325,7 +340,7 @@ export default function PacientesMedicoPage() {
                   {paciente.apellidos ? paciente.apellidos.charAt(0) : ""}
                 </div>
                 <span className="text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider bg-emerald-50 text-emerald-700">
-                  Activo
+                  {paciente.estado || "Activo"}
                 </span>
               </div>
               <div>
@@ -376,10 +391,12 @@ export default function PacientesMedicoPage() {
               <div className="pt-4 mt-auto border-t border-slate-100 flex justify-between items-center">
                 <span className="text-xs font-bold text-slate-400">
                   Ingreso:{" "}
-                  {new Date(paciente.creado_el).toLocaleDateString("es-ES", {
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  {paciente.creado_en
+                    ? new Date(paciente.creado_en).toLocaleDateString("es-ES", {
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : "Reciente"}
                 </span>
                 <Link
                   href={`/dashboard-medico/pacientes/${paciente.id}`}

@@ -111,7 +111,7 @@ export default function SidebarMedico() {
         },
         {
           name: "Recetas Electrónicas",
-          path: "/dashboard-medico/notas",
+          path: "/dashboard-medico/recetas",
           icon: (
             <svg
               className="w-5 h-5"
@@ -124,6 +124,44 @@ export default function SidebarMedico() {
                 strokeLinejoin="round"
                 strokeWidth={2}
                 d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"
+              />
+            </svg>
+          ),
+        },
+        {
+          name: "Certificados Médicos",
+          path: "/dashboard-medico/generador-certificados",
+          icon: (
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.965 11.965 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+              />
+            </svg>
+          ),
+        },
+        {
+          name: "Notas Médicas",
+          path: "/dashboard-medico/notas",
+          icon: (
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
               />
             </svg>
           ),
@@ -337,7 +375,11 @@ export default function SidebarMedico() {
             </p>
             <div className="flex flex-col gap-1">
               {section.items.map((item) => {
-                const isActive = pathname === item.path;
+                const isActive =
+                  item.path === "/dashboard-medico"
+                    ? pathname === item.path
+                    : pathname === item.path ||
+                      pathname.startsWith(`${item.path}/`);
                 return (
                   <Link
                     key={item.name}

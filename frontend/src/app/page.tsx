@@ -11,6 +11,7 @@ const translations = {
   es: {
     nav: {
       clinica: "Software Clínico",
+      directorio: "Directorio Clínico", // 🟢 Nuevo acceso
       comunidad: "Comunidad",
       convocatorias: "Bolsa de Empleo",
     },
@@ -51,6 +52,7 @@ const translations = {
   en: {
     nav: {
       clinica: "Clinical Software",
+      directorio: "Clinical Directory", // 🟢 Nuevo acceso
       comunidad: "Community",
       convocatorias: "Job Board",
     },
@@ -85,7 +87,12 @@ const translations = {
     },
   },
   zh: {
-    nav: { clinica: "临床软件", comunidad: "社区", convocatorias: "招聘板" },
+    nav: {
+      clinica: "临床软件",
+      directorio: "临床名录",
+      comunidad: "社区",
+      convocatorias: "招聘板",
+    },
     auth: { prof: "我是心理学家", login: "登录", register: "注册账户" },
     hero: {
       tag: "临床创新 • 伦理 • 超越",
@@ -117,6 +124,7 @@ const translations = {
   hi: {
     nav: {
       clinica: "क्लिनिकल सॉफ्टवेयर",
+      directorio: "क्लिनिकल निर्देशिका",
       comunidad: "समुदाय",
       convocatorias: "नौकरी बोर्ड",
     },
@@ -157,6 +165,7 @@ const translations = {
   fr: {
     nav: {
       clinica: "Logiciel Clinique",
+      directorio: "Annuaire Clinique",
       comunidad: "Communauté",
       convocatorias: "Offres d'emploi",
     },
@@ -197,6 +206,7 @@ const translations = {
   ar: {
     nav: {
       clinica: "البرمجيات السريرية",
+      directorio: "الدليل السريري",
       comunidad: "المجتمع",
       convocatorias: "فرص العمل",
     },
@@ -280,6 +290,28 @@ export default function LandingPage() {
             >
               {t.nav.clinica}
             </a>
+
+            {/* 🟢 NUEVO BOTÓN: DIRECTORIO PÚBLICO */}
+            <Link
+              href="/directorio"
+              className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors flex items-center gap-1"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
+              </svg>
+              {t.nav.directorio}
+            </Link>
+
             <Link
               href="/comunidad"
               className="hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
@@ -291,12 +323,6 @@ export default function LandingPage() {
               className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
             >
               {t.nav.convocatorias}
-            </Link>
-            <Link
-              href="/privacidad"
-              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-            >
-              {t.footer.privacy}
             </Link>
           </nav>
 
@@ -371,12 +397,36 @@ export default function LandingPage() {
           </button>
         </div>
 
+        {/* MENÚ MÓVIL */}
         {menuAbierto && (
           <div className="md:hidden absolute top-20 left-0 w-full bg-white dark:bg-[#0a0a0a] border-b border-slate-200 dark:border-white/5 shadow-2xl animate-in slide-in-from-top-2 p-6 flex flex-col gap-6">
             <nav className="flex flex-col gap-4 font-bold text-lg">
               <a href="#soluciones" onClick={() => setMenuAbierto(false)}>
                 {t.nav.clinica}
               </a>
+
+              {/* 🟢 NUEVO BOTÓN: DIRECTORIO PÚBLICO (MÓVIL) */}
+              <Link
+                href="/directorio"
+                onClick={() => setMenuAbierto(false)}
+                className="text-indigo-600 dark:text-indigo-400 flex items-center gap-2"
+              >
+                <svg
+                  className="w-5 h-5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
+                </svg>
+                {t.nav.directorio}
+              </Link>
+
               <Link href="/comunidad" onClick={() => setMenuAbierto(false)}>
                 {t.nav.comunidad}
               </Link>
@@ -428,6 +478,9 @@ export default function LandingPage() {
         )}
       </header>
 
+      {/* ==================================================== */}
+      {/* EL RESTO DE LA PÁGINA (Sin cambios visuales)           */}
+      {/* ==================================================== */}
       <section className="relative pt-40 pb-20 md:pt-48 md:pb-32 overflow-hidden">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-600px h-600px bg-indigo-500/20 dark:bg-indigo-600/20 rounded-full blur-[120px] pointer-events-none"></div>
         <div className="absolute top-1/4 left-1/4 w-400px h-400px bg-teal-400/20 dark:bg-teal-500/20 rounded-full blur-[100px] pointer-events-none"></div>

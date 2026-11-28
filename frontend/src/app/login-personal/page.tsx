@@ -22,7 +22,7 @@ interface AdminAuthTranslation {
 const translations: Record<LangType, AdminAuthTranslation> = {
   es: {
     title: "Acceso Administrativo",
-    subtitle: "Portal exclusivo para Psicólogos y Secretariado",
+    subtitle: "Portal exclusivo para Médicos, Psicólogos y Secretariado",
     email: "Correo corporativo",
     pass: "Contraseña",
     btn: "Ingresar al Sistema Clínico",
@@ -36,7 +36,7 @@ const translations: Record<LangType, AdminAuthTranslation> = {
   },
   en: {
     title: "Administrative Access",
-    subtitle: "Exclusive portal for Psychologists and Staff",
+    subtitle: "Exclusive portal for Doctors, Psychologists, and Staff",
     email: "Corporate Email",
     pass: "Password",
     btn: "Enter Clinical System",
@@ -49,7 +49,7 @@ const translations: Record<LangType, AdminAuthTranslation> = {
   },
   zh: {
     title: "管理访问",
-    subtitle: "心理学家和工作人员的专属门户",
+    subtitle: "医生、心理学家和工作人员的专属门户",
     email: "企业电子邮件",
     pass: "密码",
     btn: "进入临床系统",
@@ -62,7 +62,7 @@ const translations: Record<LangType, AdminAuthTranslation> = {
   },
   hi: {
     title: "प्रशासनिक पहुँच",
-    subtitle: "मनोवैज्ञानिकों और कर्मचारियों के लिए विशेष पोर्टल",
+    subtitle: "डॉक्टरों, मनोवैज्ञानिकों और कर्मचारियों के लिए विशेष पोर्टल",
     email: "कॉर्पोरेट ईमेल",
     pass: "पासवर्ड",
     btn: "क्लिनिकल सिस्टम में प्रवेश करें",
@@ -75,7 +75,7 @@ const translations: Record<LangType, AdminAuthTranslation> = {
   },
   fr: {
     title: "Accès Administratif",
-    subtitle: "Portail exclusif pour les psychologues et le personnel",
+    subtitle: "Portail exclusif pour les médecins, psychologues et personnel",
     email: "E-mail professionnel",
     pass: "Mot de passe",
     btn: "Entrer dans le système clinique",
@@ -88,7 +88,7 @@ const translations: Record<LangType, AdminAuthTranslation> = {
   },
   ar: {
     title: "الوصول الإداري",
-    subtitle: "بوابة حصرية لعلماء النفس والموظفين",
+    subtitle: "بوابة حصرية للأطباء وعلماء النفس والموظفين",
     email: "البريد الإلكتروني للشركة",
     pass: "كلمة المرور",
     btn: "الدخول إلى النظام السريري",
@@ -127,7 +127,9 @@ export default function LoginPersonalPage() {
         if (
           !data ||
           !data.rol ||
-          (data.rol !== "psicologo" && data.rol !== "secretaria")
+          (data.rol !== "psicologo" &&
+            data.rol !== "medico" &&
+            data.rol !== "secretaria")
         ) {
           await supabase.auth.signOut();
           setError(t.patientError);
@@ -137,6 +139,8 @@ export default function LoginPersonalPage() {
 
         if (data.rol === "psicologo") {
           window.location.href = "/dashboard-psicologo";
+        } else if (data.rol === "medico") {
+          window.location.href = "/dashboard-medico";
         } else if (data.rol === "secretaria") {
           window.location.href = "/dashboard-secretaria";
         }
@@ -239,7 +243,10 @@ export default function LoginPersonalPage() {
         <div className="bg-white dark:bg-[#111] py-8 px-6 shadow-xl rounded-3xl border border-slate-200 dark:border-white/10 sm:px-10 transition-colors duration-300">
           <form className="space-y-6" onSubmit={handleLogin}>
             {error && (
-              <div className="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-4 rounded-xl text-sm font-bold border border-red-100 dark:border-red-500/30">
+              <div
+                role="alert"
+                className="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-4 rounded-xl text-sm font-bold border border-red-100 dark:border-red-500/30"
+              >
                 {error}
               </div>
             )}

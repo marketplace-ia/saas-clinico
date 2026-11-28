@@ -2,23 +2,45 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../../../../lib/supabase";
+import Link from "next/link";
+
+type SupabaseErrorLike = {
+  message?: string;
+  code?: string;
+  details?: string;
+  hint?: string;
+};
 
 export default function PerfilMedicoPage() {
-  const [nombreComercial, setNombreComercial] = useState(
-    "Centro Médico Integral",
-  );
-  const [precioConsulta, setPrecioConsulta] = useState<number>(40.0);
-  // Variables visuales (eslogan, colorMarca) removidas temporalmente para el MVP médico
+  const [medicoId, setMedicoId] = useState<string | null>(null);
+  const [estadoVerificacion, setEstadoVerificacion] = useState("pendiente");
 
+  // Credenciales clínicas obligatorias
   const [nombresReales, setNombresReales] = useState("Doctor");
   const [apellidosReales, setApellidosReales] = useState("");
   const [registroSenescyt, setRegistroSenescyt] = useState("");
   const [codigoMSP, setCodigoMSP] = useState("");
   const [especialidad, setEspecialidad] = useState("Medicina General");
 
+  // Identidad pública y Marketplace (/directorio y /p/[id])
+  const [nombreComercial, setNombreComercial] = useState("");
+  const [eslogan, setEslogan] = useState("");
+  const [precioConsulta, setPrecioConsulta] = useState<string>("40");
+  const [modalidad, setModalidad] = useState("Ambas");
+  const [ciudad, setCiudad] = useState("");
+  const [telefono, setTelefono] = useState("");
+  const [colorMarca, setColorMarca] = useState("#0D9488");
+  const [bio, setBio] = useState("");
+  const [videoPresentacionUrl, setVideoPresentacionUrl] = useState("");
+
   const [perfilExiste, setPerfilExiste] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [cargandoPerfil, setCargandoPerfil] = useState(true);
+  const [enlaceCopiado, setEnlaceCopiado] = useState(false);
+  const [mensajeGuardado, setMensajeGuardado] = useState<{
+    texto: string;
+    tipo: "exito" | "error";
+  } | null>(null);
 
   // Integraciones
   const [cargandoGoogle, setCargandoGoogle] = useState(false);
@@ -35,8 +57,10 @@ export default function PerfilMedicoPage() {
       } = await supabase.auth.getSession();
       if (!session) return;
 
+      setMedicoId(session.user.id);
+
       const { data, error } = await supabase
-        .from("perfil_medico") // 🟢 Apuntamos a la nueva tabla de doctores
+        .from("perfil_medico")
         .select("*")
         .eq("medico_id", session.user.id)
         .maybeSingle();
@@ -45,18 +69,33 @@ export default function PerfilMedicoPage() {
 
       if (data) {
         setPerfilExiste(true);
+        setEstadoVerificacion(data.estado_verificacion || "pendiente");
         setNombresReales(data.nombres || "Doctor");
         setApellidosReales(data.apellidos || "");
         setEspecialidad(data.especialidad || "Medicina General");
         setRegistroSenescyt(data.registro_senescyt || "");
         setCodigoMSP(data.codigo_msp || "");
 
-        // Valores por defecto visuales
-        setNombreComercial("Centro Médico Integral");
-        setPrecioConsulta(40.0);
+        // Campos de Marketplace
+        setNombreComercial(data.nombre_comercial || "");
+        setEslogan(data.eslogan || "");
+        setPrecioConsulta(
+          data.precio_consulta !== null && data.precio_consulta !== undefined
+            ? String(data.precio_consulta)
+            : "40",
+        );
+        setModalidad(data.modalidad || "Ambas");
+        setCiudad(data.ciudad || "");
+        setTelefono(data.telefono || "");
+        setColorMarca(data.color_marca || "#0D9488");
+        setBio(data.bio || "");
+        setVideoPresentacionUrl(data.video_presentacion_url || "");
       }
-    } catch (err) {
-      console.error("Error cargando perfil:", err);
+    } catch (err: unknown) {
+      const e = err as SupabaseErrorLike;
+      console.error(
+        `Error cargando perfil médico (${e?.code ?? "SIN_CODIGO"}): ${e?.message ?? String(err)}`,
+      );
     } finally {
       setCargandoPerfil(false);
     }
@@ -77,7 +116,9 @@ export default function PerfilMedicoPage() {
           const { data } = await supabase
             .from("integraciones_oauth")
             .select("id")
-            .eq("psicologo_id", session.user.id) // Temporalmente usamos la misma columna o puedes cambiarla a "usuario_id" en la BD.
+            .or(
+              `medico_id.eq.${session.user.id},psicologo_id.eq.${session.user.id}`,
+            )
             .eq("proveedor", "google_calendar")
             .eq("estado", "conectado")
             .maybeSingle();
@@ -123,22 +164,46 @@ export default function PerfilMedicoPage() {
     window.location.href = "/api/calendario/conectar";
   };
 
+  const copiarEnlacePublico = async () => {
+    if (!medicoId) return;
+    const url = `${window.location.origin}/p/${medicoId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setEnlaceCopiado(true);
+      setTimeout(() => setEnlaceCopiado(false), 2500);
+    } catch {
+      alert(`Tu enlace público es: ${url}`);
+    }
+  };
+
   const guardarCambios = async (e: React.FormEvent) => {
     e.preventDefault();
     setGuardando(true);
+    setMensajeGuardado(null);
+
     try {
       const {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) return;
 
-      // 🟢 En el MVP Médico los datos más importantes son los legales
+      const precioNumerico = parseFloat(precioConsulta);
+
       const payload = {
-        nombres: nombresReales,
-        apellidos: apellidosReales,
-        especialidad: especialidad,
-        registro_senescyt: registroSenescyt,
-        codigo_msp: codigoMSP,
+        nombres: nombresReales.trim(),
+        apellidos: apellidosReales.trim(),
+        especialidad: especialidad.trim(),
+        registro_senescyt: registroSenescyt.trim(),
+        codigo_msp: codigoMSP.trim(),
+        nombre_comercial: nombreComercial.trim() || null,
+        eslogan: eslogan.trim() || null,
+        precio_consulta: Number.isNaN(precioNumerico) ? 0 : precioNumerico,
+        modalidad,
+        ciudad: ciudad.trim() || null,
+        telefono: telefono.trim() || null,
+        color_marca: colorMarca || "#0D9488",
+        bio: bio.trim() || null,
+        video_presentacion_url: videoPresentacionUrl.trim() || null,
         updated_at: new Date().toISOString(),
       };
 
@@ -154,12 +219,23 @@ export default function PerfilMedicoPage() {
           ...payload,
         });
         if (error) throw error;
+        setPerfilExiste(true);
       }
 
-      alert("¡Perfil Médico guardado correctamente! 🚀");
+      setMensajeGuardado({
+        texto: "¡Perfil Médico y escaparate público guardados correctamente!",
+        tipo: "exito",
+      });
     } catch (err: unknown) {
-      const mensaje = err instanceof Error ? err.message : JSON.stringify(err);
-      alert(`Hubo un error al guardar los cambios: ${mensaje}`);
+      const e = err as SupabaseErrorLike;
+      const mensaje =
+        err instanceof Error
+          ? err.message
+          : e?.message || "Error desconocido al guardar.";
+      setMensajeGuardado({
+        texto: `Hubo un error al guardar los cambios: ${mensaje}`,
+        tipo: "error",
+      });
     } finally {
       setGuardando(false);
     }
@@ -175,26 +251,77 @@ export default function PerfilMedicoPage() {
 
   return (
     <div className="p-6 md:p-8 max-w-4xl mx-auto animate-in fade-in duration-500 h-full pb-20">
-      <div className="mb-8">
-        <h1 className="text-3xl font-black text-slate-900 mb-2">
-          Mi Perfil Profesional
-        </h1>
-        <p className="text-slate-500 font-medium">
-          Configura tus credenciales del Ministerio de Salud (MSP) y SENESCYT
-          para la validez de tus recetas.
-        </p>
+      <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3 mb-2">
+            <h1 className="text-3xl font-black text-slate-900">
+              Mi Perfil Profesional
+            </h1>
+            <span
+              className={`text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full ${
+                estadoVerificacion === "aprobado"
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-amber-50 text-amber-700 border border-amber-200"
+              }`}
+            >
+              {estadoVerificacion === "aprobado"
+                ? "✓ Visible en Directorio"
+                : "⏳ Verificación Pendiente"}
+            </span>
+          </div>
+          <p className="text-slate-500 font-medium">
+            Configura tus credenciales clínicas (MSP/SENESCYT) y tu escaparate
+            público en Clinesfera.
+          </p>
+        </div>
+
+        {medicoId && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={copiarEnlacePublico}
+              className="px-4 py-2.5 bg-white border border-slate-200 hover:border-teal-500 text-slate-700 hover:text-teal-700 font-bold text-sm rounded-xl shadow-sm transition-all"
+            >
+              {enlaceCopiado ? "✓ Enlace Copiado" : "Copiar Enlace"}
+            </button>
+            <Link
+              href={`/p/${medicoId}`}
+              target="_blank"
+              className="px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm rounded-xl shadow-sm transition-all"
+            >
+              Ver Perfil Público ↗
+            </Link>
+          </div>
+        )}
       </div>
+
+      {mensajeGuardado && (
+        <div
+          className={`mb-6 p-4 rounded-xl font-bold flex items-center gap-3 ${
+            mensajeGuardado.tipo === "exito"
+              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+              : "bg-rose-50 text-rose-700 border border-rose-200"
+          }`}
+        >
+          {mensajeGuardado.tipo === "exito" ? "✅" : "⚠️"}{" "}
+          {mensajeGuardado.texto}
+        </div>
+      )}
 
       {mensajeGoogle && (
         <div
-          className={`mb-6 p-4 rounded-xl font-bold flex items-center gap-3 ${mensajeGoogle.tipo === "exito" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-700 border border-rose-200"}`}
+          className={`mb-6 p-4 rounded-xl font-bold flex items-center gap-3 ${
+            mensajeGoogle.tipo === "exito"
+              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+              : "bg-rose-50 text-rose-700 border border-rose-200"
+          }`}
         >
           {mensajeGoogle.tipo === "exito" ? "🎉" : "⚠️"} {mensajeGoogle.texto}
         </div>
       )}
 
       <form onSubmit={guardarCambios} className="space-y-8">
-        {/* 🟢 SECCIÓN LEGAL (NUEVA PARA EL MÉDICO) */}
+        {/* SECCIÓN LEGAL */}
         <div className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200 shadow-sm">
           <h2 className="text-xl font-black text-slate-900 mb-6 flex items-center gap-2">
             <svg
@@ -283,41 +410,163 @@ export default function PerfilMedicoPage() {
           </div>
         </div>
 
-        {/* 🟢 SECCIÓN DE MARCA (Mantenida por estética, aunque no se guarda en la tabla médica en este MVP) */}
-        <div className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200 shadow-sm opacity-60">
-          <h2 className="text-xl font-black text-slate-900 mb-6 flex items-center justify-between">
-            <span>Identidad Visual (Página Pública)</span>
-            <span className="text-xs bg-slate-200 text-slate-600 px-2 py-1 rounded uppercase tracking-widest">
-              Próximamente
+        {/* SECCIÓN MARKETPLACE E IDENTIDAD VISUAL */}
+        <div className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200 shadow-sm">
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+              <svg
+                className="w-6 h-6 text-teal-600"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+                />
+              </svg>
+              Escaparate Público y Directorio
+            </h2>
+            <span className="text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 px-3 py-1 rounded-full w-fit">
+              Activo en /directorio y /p/[id]
             </span>
-          </h2>
+          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 pointer-events-none">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">
-                Nombre Comercial
+                Nombre Comercial / Consultorio
               </label>
               <input
                 type="text"
                 value={nombreComercial}
-                readOnly
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 font-medium text-slate-500"
+                onChange={(e) => setNombreComercial(e.target.value)}
+                placeholder="Ej: Consultorio Médico Dr. Pérez"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none font-medium"
               />
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">
-                Precio Consulta USD
+                Eslogan / Frase Destacada
               </label>
               <input
-                type="number"
-                value={precioConsulta}
-                readOnly
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 font-medium text-slate-500"
+                type="text"
+                value={eslogan}
+                onChange={(e) => setEslogan(e.target.value)}
+                placeholder="Ej: Medicina preventiva basada en evidencia"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none font-medium"
               />
             </div>
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">
+                Precio Consulta (USD)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={precioConsulta}
+                onChange={(e) => setPrecioConsulta(e.target.value)}
+                placeholder="40.00"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none font-medium"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">
+                Modalidad de Atención
+              </label>
+              <select
+                value={modalidad}
+                onChange={(e) => setModalidad(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none font-medium"
+              >
+                <option value="Ambas">Online y Presencial</option>
+                <option value="Online">Solo Online (Teleconsulta)</option>
+                <option value="Presencial">Solo Presencial</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">
+                Color de Marca
+              </label>
+              <div className="flex items-center gap-3 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
+                <input
+                  type="color"
+                  value={colorMarca}
+                  onChange={(e) => setColorMarca(e.target.value)}
+                  className="w-10 h-8 rounded cursor-pointer border-0 bg-transparent"
+                />
+                <span className="font-mono text-sm font-bold text-slate-700 uppercase">
+                  {colorMarca}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">
+                Ciudad Base
+              </label>
+              <input
+                type="text"
+                value={ciudad}
+                onChange={(e) => setCiudad(e.target.value)}
+                placeholder="Ej: Quito, Ibarra, Guayaquil"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none font-medium"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">
+                Teléfono / WhatsApp Profesional
+              </label>
+              <input
+                type="tel"
+                value={telefono}
+                onChange={(e) => setTelefono(e.target.value)}
+                placeholder="Ej: +593 99 123 4567"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none font-medium"
+              />
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <label className="block text-sm font-bold text-slate-700 mb-2">
+              Video de Presentación (YouTube o Vimeo)
+            </label>
+            <input
+              type="url"
+              value={videoPresentacionUrl}
+              onChange={(e) => setVideoPresentacionUrl(e.target.value)}
+              placeholder="https://www.youtube.com/watch?v=..."
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none font-medium"
+            />
+            <p className="text-xs text-slate-400 font-medium mt-1.5">
+              Un video breve de 30 a 60 segundos aumenta la confianza del
+              paciente antes de agendar.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-2">
+              Biografía y Enfoque Clínico
+            </label>
+            <textarea
+              rows={4}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Describe tu formación, experiencia hospitalaria y áreas de atención..."
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none font-medium resize-y"
+            />
+          </div>
         </div>
 
+        {/* INTEGRACIONES */}
         <div className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200 shadow-sm">
           <h3 className="text-xl font-black text-slate-900 mb-2 flex items-center gap-2">
             <svg
@@ -376,7 +625,11 @@ export default function PerfilMedicoPage() {
               type="button"
               onClick={conectarGoogleCalendar}
               disabled={cargandoGoogle || conectadoGoogle}
-              className={`w-full sm:w-auto px-6 py-2.5 font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 ${conectadoGoogle ? "bg-emerald-50 text-emerald-700 border-2 border-emerald-200 cursor-default" : "bg-white border-2 border-slate-200 hover:border-teal-600 hover:text-teal-600 text-slate-700"}`}
+              className={`w-full sm:w-auto px-6 py-2.5 font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 ${
+                conectadoGoogle
+                  ? "bg-emerald-50 text-emerald-700 border-2 border-emerald-200 cursor-default"
+                  : "bg-white border-2 border-slate-200 hover:border-teal-600 hover:text-teal-600 text-slate-700"
+              }`}
             >
               {cargandoGoogle
                 ? "Conectando..."
@@ -391,12 +644,12 @@ export default function PerfilMedicoPage() {
           <button
             type="submit"
             disabled={guardando}
-            className="px-8 py-3 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl shadow-lg transition-all disabled:opacity-50 flex items-center gap-2"
+            className="px-8 py-3.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl shadow-lg transition-all disabled:opacity-50 flex items-center gap-2"
           >
             {guardando && (
               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
             )}
-            Guardar Credenciales
+            Guardar Perfil Completo
           </button>
         </div>
       </form>

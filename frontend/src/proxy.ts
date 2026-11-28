@@ -2,6 +2,19 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { User } from "@supabase/supabase-js";
 
+function getDashboardPorRol(rol: string): string {
+  switch (rol) {
+    case "psicologo":
+      return "/dashboard-psicologo";
+    case "medico":
+      return "/dashboard-medico";
+    case "secretaria":
+      return "/dashboard-secretaria";
+    default:
+      return "/dashboard-paciente";
+  }
+}
+
 export async function proxy(request: NextRequest) {
   console.log(`\n[PROXY START] Petición a: ${request.nextUrl.pathname}`);
 
@@ -52,12 +65,12 @@ export async function proxy(request: NextRequest) {
 
     const currentPath = request.nextUrl.pathname;
 
-    // VÍA LIBRE PARA LA APP MÓVIL
+    // VÍA LIBRE PARA APIs
     if (currentPath.startsWith("/api/")) {
       return supabaseResponse;
     }
 
-    // 🟢 LISTA BLANCA ACTUALIZADA: Se agregan las rutas de recuperación
+    // LISTA BLANCA PÚBLICA (Incluye /directorio y /p/)
     if (
       !user &&
       !currentPath.startsWith("/login") &&
@@ -66,6 +79,7 @@ export async function proxy(request: NextRequest) {
       !currentPath.startsWith("/auth") &&
       !currentPath.startsWith("/acceso-personal") &&
       !currentPath.startsWith("/comunidad") &&
+      !currentPath.startsWith("/directorio") &&
       !currentPath.startsWith("/privacidad") &&
       !currentPath.startsWith("/proximamente") &&
       !currentPath.startsWith("/p/") &&
@@ -77,18 +91,6 @@ export async function proxy(request: NextRequest) {
     }
 
     if (user) {
-      // PROTECCIÓN DEL PANEL DE ADMINISTRADOR (Clinesfera SuperAdmin)
-      if (currentPath.startsWith("/admin")) {
-        const adminEmail =
-          process.env.NEXT_PUBLIC_SUPERADMIN_EMAIL ||
-          "pinedaesteban535@gmail.com";
-        if (user.email !== adminEmail) {
-          return NextResponse.redirect(
-            new URL("/dashboard-psicologo", request.url),
-          );
-        }
-      }
-
       let rol = "paciente";
 
       try {
@@ -110,59 +112,46 @@ export async function proxy(request: NextRequest) {
         console.error("[PROXY ERROR] Fallo al buscar rol:", e);
       }
 
+      const dashboardDestino = getDashboardPorRol(rol);
+
+      // PROTECCIÓN DEL PANEL DE ADMINISTRADOR (Clinesfera SuperAdmin)
+      if (currentPath.startsWith("/admin")) {
+        const adminEmail =
+          process.env.NEXT_PUBLIC_SUPERADMIN_EMAIL ||
+          "pinedaesteban535@gmail.com";
+        if (user.email !== adminEmail) {
+          return NextResponse.redirect(new URL(dashboardDestino, request.url));
+        }
+      }
+
       if (
         currentPath.startsWith("/dashboard-psicologo") &&
         rol !== "psicologo"
       ) {
-        return NextResponse.redirect(
-          new URL(
-            rol === "secretaria"
-              ? "/dashboard-secretaria"
-              : "/dashboard-paciente",
-            request.url,
-          ),
-        );
+        return NextResponse.redirect(new URL(dashboardDestino, request.url));
       }
+
+      if (currentPath.startsWith("/dashboard-medico") && rol !== "medico") {
+        return NextResponse.redirect(new URL(dashboardDestino, request.url));
+      }
+
       if (currentPath.startsWith("/dashboard-paciente") && rol !== "paciente") {
-        return NextResponse.redirect(
-          new URL(
-            rol === "psicologo"
-              ? "/dashboard-psicologo"
-              : "/dashboard-secretaria",
-            request.url,
-          ),
-        );
+        return NextResponse.redirect(new URL(dashboardDestino, request.url));
       }
+
       if (
         currentPath.startsWith("/dashboard-secretaria") &&
         rol !== "secretaria"
       ) {
-        return NextResponse.redirect(
-          new URL(
-            rol === "psicologo"
-              ? "/dashboard-psicologo"
-              : "/dashboard-paciente",
-            request.url,
-          ),
-        );
+        return NextResponse.redirect(new URL(dashboardDestino, request.url));
       }
+
       if (
         ["/login", "/login-personal", "/", "/acceso-personal"].includes(
           currentPath,
         )
       ) {
-        if (rol === "psicologo")
-          return NextResponse.redirect(
-            new URL("/dashboard-psicologo", request.url),
-          );
-        else if (rol === "secretaria")
-          return NextResponse.redirect(
-            new URL("/dashboard-secretaria", request.url),
-          );
-        else
-          return NextResponse.redirect(
-            new URL("/dashboard-paciente", request.url),
-          );
+        return NextResponse.redirect(new URL(dashboardDestino, request.url));
       }
     }
 

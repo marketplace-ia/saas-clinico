@@ -1,0 +1,351 @@
+﻿ESTRUCTURA DE CLINESFERA: C:\Users\ESTEBAN\Desktop\saas-clinico
+============================================================
+|-- clinesfera-mobile
+|   |-- .claude
+|   |   +-- settings.json
+|   |-- .expo
+|   |   |-- dev
+|   |   |   +-- logs
+|   |   |       +-- start.log
+|   |   |-- web
+|   |   |   +-- cache
+|   |   |       +-- production
+|   |   |           +-- images
+|   |   |               +-- favicon
+|   |   |                   +-- favicon-a4e030697a7571b3e95d31860e4da55d2f98e5e861e2b55e414f45a8556828ba-contain-transparent
+|   |   |                       +-- favicon-48.png
+|   |   |-- devices.json
+|   |   |-- README.md
+|   |   +-- settings.json
+|   |-- assets
+|   |   |-- android-icon-background.png
+|   |   |-- android-icon-foreground.png
+|   |   |-- android-icon-monochrome.png
+|   |   |-- favicon.png
+|   |   |-- icon.png
+|   |   +-- splash-icon.png
+|   |-- lib
+|   |   +-- supabase.ts
+|   |-- navigation
+|   |   +-- MainTabs.tsx
+|   |-- screens
+|   |   |-- AgendaScreen.tsx
+|   |   |-- AuthScreen.tsx
+|   |   |-- ComunidadScreen.tsx
+|   |   |-- DashboardScreen.tsx
+|   |   |-- FinancialScreen.tsx
+|   |   |-- HistoriaClinicaScreen.tsx
+|   |   |-- LoginScreen.tsx
+|   |   |-- NewAppointmentScreen.tsx
+|   |   |-- PacientesScreen.tsx
+|   |   |-- PatientDashboardScreen.tsx
+|   |   +-- PatientDetailsScreen.tsx
+|   |-- .env
+|   |-- .gitignore
+|   |-- AGENTS.md
+|   |-- app.json
+|   |-- App.tsx
+|   |-- eas.json
+|   |-- index.ts
+|   |-- LICENSE
+|   |-- package.json
+|   |-- package-lock.json
+|   +-- tsconfig.json
+|-- frontend
+|   |-- lib
+|   |   +-- supabase.ts
+|   |-- public
+|   |   |-- file.svg
+|   |   |-- globe.svg
+|   |   |-- next.svg
+|   |   |-- vercel.svg
+|   |   +-- window.svg
+|   |-- src
+|   |   |-- app
+|   |   |   |-- acceso-personal
+|   |   |   |   +-- page.tsx
+|   |   |   |-- activacion-secretaria
+|   |   |   |   +-- page.tsx
+|   |   |   |-- activacion-staff
+|   |   |   |   +-- page.tsx
+|   |   |   |-- actualizar-password
+|   |   |   |   +-- page.tsx
+|   |   |   |-- admin
+|   |   |   |   +-- verificaciones
+|   |   |   |       +-- page.tsx
+|   |   |   |-- api
+|   |   |   |   |-- admin
+|   |   |   |   |   +-- suscripciones
+|   |   |   |   |       |-- aprobar
+|   |   |   |   |       |   +-- route.ts
+|   |   |   |   |       +-- rechazar
+|   |   |   |   |           +-- route.ts
+|   |   |   |   |-- billing
+|   |   |   |   |   |-- emitir
+|   |   |   |   |   |   +-- route.ts
+|   |   |   |   |   +-- sri
+|   |   |   |   |       +-- route.ts
+|   |   |   |   |-- calendario
+|   |   |   |   |   |-- callback
+|   |   |   |   |   |   +-- route.ts
+|   |   |   |   |   |-- conectar
+|   |   |   |   |   |   +-- route.ts
+|   |   |   |   |   +-- sync
+|   |   |   |   |       +-- route.ts
+|   |   |   |   |-- citas
+|   |   |   |   |   +-- agendar
+|   |   |   |   |       +-- route.ts
+|   |   |   |   |-- copilot
+|   |   |   |   |   +-- route.ts
+|   |   |   |   |-- equipo
+|   |   |   |   |   +-- crear-secretaria
+|   |   |   |   |       +-- route.ts
+|   |   |   |   |-- pacientes
+|   |   |   |   |   +-- agendar
+|   |   |   |   |       +-- route.ts
+|   |   |   |   |-- pagos
+|   |   |   |   |   |-- comprobante
+|   |   |   |   |   |   +-- route.ts
+|   |   |   |   |   +-- intencion
+|   |   |   |   |       +-- route.ts
+|   |   |   |   |-- recaudacion
+|   |   |   |   |   +-- procesar
+|   |   |   |   |       +-- route.ts
+|   |   |   |   |-- suscripciones
+|   |   |   |   |   |-- comprobante
+|   |   |   |   |   |   +-- route.ts
+|   |   |   |   |   +-- intencion
+|   |   |   |   |       +-- route.ts
+|   |   |   |   +-- webhooks
+|   |   |   |       +-- billing
+|   |   |   |           +-- route.ts
+|   |   |   |-- auth
+|   |   |   |   +-- callback
+|   |   |   |       +-- route.ts
+|   |   |   |-- citas
+|   |   |   |   +-- page.tsx
+|   |   |   |-- components
+|   |   |   |   |-- AssistantWidget.tsx
+|   |   |   |   |-- BotonCerrarSesion.tsx
+|   |   |   |   |-- GuardiaRutas.tsx
+|   |   |   |   |-- ResumenClinico.tsx
+|   |   |   |   |-- SidebarMedico.tsx
+|   |   |   |   +-- SidebarPsicologo.tsx
+|   |   |   |-- comunidad
+|   |   |   |   |-- articulos
+|   |   |   |   |   |-- [id]
+|   |   |   |   |   |   +-- page.tsx
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- biblioteca
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- certificados
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- convocatorias
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- grupos
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- notificaciones
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- perfil
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- profesionales
+|   |   |   |   |   |-- [id]
+|   |   |   |   |   |   +-- page.tsx
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- publicar-articulo
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- talleres
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- layout.tsx
+|   |   |   |   +-- page.tsx
+|   |   |   |-- dashboard-medico
+|   |   |   |   |-- agenda
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- configuracion
+|   |   |   |   |   +-- financiera
+|   |   |   |   |       +-- page.tsx
+|   |   |   |   |-- configuracion-bancaria
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- configuracion-facturacion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- equipo
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- facturacion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- generador-certificados
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- historias
+|   |   |   |   |   |-- [id]
+|   |   |   |   |   |   +-- page.tsx
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- notas
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- pacientes
+|   |   |   |   |   |-- [id]
+|   |   |   |   |   |   +-- page.tsx
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- pagos
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- perfil
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- recaudacion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- suscripcion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- talleres
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- teleconsulta
+|   |   |   |   |   +-- [cita_id]
+|   |   |   |   |       +-- page.tsx
+|   |   |   |   |-- layout.tsx
+|   |   |   |   +-- page.tsx
+|   |   |   |-- dashboard-paciente
+|   |   |   |   |-- agendar
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- citas
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- diario
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- historial
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- pagos
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- perfil
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- psieduca
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- layout.tsx
+|   |   |   |   +-- page.tsx
+|   |   |   |-- dashboard-psicologo
+|   |   |   |   |-- agenda
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- configuracion
+|   |   |   |   |   +-- financiera
+|   |   |   |   |       +-- page.tsx
+|   |   |   |   |-- configuracion-bancaria
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- configuracion-facturacion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- consentimientos
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- constructor-historias
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- equipo
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- facturacion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- generador-certificados
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- historias
+|   |   |   |   |   |-- [id]
+|   |   |   |   |   |   +-- page.tsx
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- notas
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- pacientes
+|   |   |   |   |   |-- [id]
+|   |   |   |   |   |   +-- page.tsx
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- pagos
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- perfil
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- recaudacion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- suscripcion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- talleres
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- teleconsulta
+|   |   |   |   |   +-- [cita_id]
+|   |   |   |   |       +-- page.tsx
+|   |   |   |   |-- layout.tsx
+|   |   |   |   +-- page.tsx
+|   |   |   |-- dashboard-secretaria
+|   |   |   |   |-- citas
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- directorio
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- facturacion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- recaudacion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   |-- layout.tsx
+|   |   |   |   +-- page.tsx
+|   |   |   |-- directorio
+|   |   |   |   +-- page.tsx
+|   |   |   |-- historial
+|   |   |   |   +-- page.tsx
+|   |   |   |-- login
+|   |   |   |   +-- page.tsx
+|   |   |   |-- login-personal
+|   |   |   |   +-- page.tsx
+|   |   |   |-- p
+|   |   |   |   +-- [id]
+|   |   |   |       +-- page.tsx
+|   |   |   |-- pacientes
+|   |   |   |   +-- [id]
+|   |   |   |       +-- page.tsx
+|   |   |   |-- privacidad
+|   |   |   |   +-- page.tsx
+|   |   |   |-- proximamente
+|   |   |   |   +-- page.tsx
+|   |   |   |-- recuperar
+|   |   |   |   +-- page.tsx
+|   |   |   |-- registro
+|   |   |   |   |-- verificacion
+|   |   |   |   |   +-- page.tsx
+|   |   |   |   +-- page.tsx
+|   |   |   |-- sala-virtual
+|   |   |   |   +-- page.tsx
+|   |   |   |-- favicon.ico
+|   |   |   |-- globals.css
+|   |   |   |-- layout.tsx
+|   |   |   +-- page.tsx
+|   |   |-- components
+|   |   |   +-- CaseGuard.tsx
+|   |   |-- context
+|   |   |   +-- LanguageContext.tsx
+|   |   |-- lib
+|   |   |   |-- assistant
+|   |   |   |   |-- knowledge
+|   |   |   |   |   |-- intents.ts
+|   |   |   |   |   +-- routes.ts
+|   |   |   |   |-- ChatContext.tsx
+|   |   |   |   |-- EventBus.ts
+|   |   |   |   +-- types.ts
+|   |   |   +-- billing
+|   |   |       |-- BillingProvider.ts
+|   |   |       +-- FactuplanAdapter.ts
+|   |   +-- proxy.ts
+|   |-- supabase
+|   |   +-- .temp
+|   |       |-- cli-latest
+|   |       +-- linked-project.json
+|   |-- .env.local
+|   |-- .gitignore
+|   |-- AGENTS.md
+|   |-- auditoria.js
+|   |-- auditoria_frontend.txt
+|   |-- CLAUDE.md
+|   |-- codigo_completo.txt
+|   |-- escaner.js
+|   |-- eslint.config.mjs
+|   |-- estructura.txt
+|   |-- estructura_proyecto.txt
+|   |-- estructura_web.txt
+|   |-- mapa.js
+|   |-- mapa_proyecto.txt
+|   |-- mapa_web.txt
+|   |-- next.config.ts
+|   |-- next-env.d.ts
+|   |-- package.json
+|   |-- package-lock.json
+|   |-- postcss.config.mjs
+|   |-- README.md
+|   +-- tsconfig.json
+|-- calendario codigo.txt
+|-- google4fd1e102eea1eed6.html
+|-- IMAGEN.png
+|-- package.json
++-- repomix-output.xml
