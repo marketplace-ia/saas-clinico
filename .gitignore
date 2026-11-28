@@ -2,3 +2,8 @@
 # QA local
 qa-suite/
 REPORTE_QA_CLINESFERA.md
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
