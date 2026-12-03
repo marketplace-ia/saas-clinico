@@ -267,7 +267,7 @@ export default function LandingPage() {
       className="min-h-screen bg-slate-50 dark:bg-[#050505] text-slate-900 dark:text-white selection:bg-indigo-500/30 transition-colors duration-300 font-sans"
     >
       <header className="fixed top-0 w-full bg-white/75 dark:bg-[#050505]/75 backdrop-blur-2xl border-b border-slate-200/60 dark:border-white/10 z-50 transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-72px flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* 1. MARCA */}
           <Link
             href="/"
@@ -287,17 +287,17 @@ export default function LandingPage() {
           </Link>
 
           {/* 2. NAVEGACIÓN CENTRAL */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 bg-slate-100/80 dark:bg-white/0.04 border border-slate-200/70 dark:border-white/10 rounded-full px-1.5 py-1">
+          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-full px-1.5 py-1">
             <a
               href="#soluciones"
-              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/10 transition-all whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/10 transition-all whitespace-nowrap"
             >
               {t.nav.clinica}
             </a>
 
             <Link
               href="/directorio"
-              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition-all flex items-center gap-1.5 whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/20 transition-all flex items-center gap-1.5 whitespace-nowrap"
             >
               <svg
                 className="w-3.5 h-3.5 shrink-0"
@@ -317,14 +317,14 @@ export default function LandingPage() {
 
             <Link
               href="/comunidad"
-              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-white dark:hover:bg-white/10 transition-all whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:text-teal-600 dark:hover:text-teal-300 hover:bg-white dark:hover:bg-white/10 transition-all whitespace-nowrap"
             >
               {t.nav.comunidad}
             </Link>
 
             <Link
               href="/comunidad/convocatorias"
-              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-white dark:hover:bg-white/10 transition-all whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-300 hover:bg-white dark:hover:bg-white/10 transition-all whitespace-nowrap"
             >
               {t.nav.convocatorias}
             </Link>
@@ -382,7 +382,7 @@ export default function LandingPage() {
               </Link>
               <Link
                 href="/registro"
-                className="bg-linear-to-r from-indigo-600 via-purple-600 to-teal-500 text-white font-bold py-2 px-4.5 rounded-full hover:scale-[1.03] hover:shadow-lg hover:shadow-purple-500/30 transition-all duration-300 text-[13px] tracking-wide whitespace-nowrap"
+                className="bg-linear-to-r from-indigo-600 via-purple-600 to-teal-500 text-white font-bold py-2 px-5 rounded-full hover:scale-[1.03] hover:shadow-lg hover:shadow-purple-500/30 transition-all duration-300 text-[13px] tracking-wide whitespace-nowrap"
               >
                 {t.auth.register}
               </Link>
@@ -413,7 +413,7 @@ export default function LandingPage() {
 
         {/* MENÚ MÓVIL / TABLET */}
         {menuAbierto && (
-          <div className="lg:hidden absolute top-72px left-0 w-full bg-white dark:bg-[#0a0a0a] border-b border-slate-200 dark:border-white/10 shadow-2xl animate-in slide-in-from-top-2 p-6 flex flex-col gap-6">
+          <div className="lg:hidden absolute top-16 left-0 w-full bg-white dark:bg-[#0a0a0a] border-b border-slate-200 dark:border-white/10 shadow-2xl animate-in slide-in-from-top-2 p-6 flex flex-col gap-6">
             <nav className="flex flex-col gap-4 font-bold text-base">
               <a href="#soluciones" onClick={() => setMenuAbierto(false)}>
                 {t.nav.clinica}
