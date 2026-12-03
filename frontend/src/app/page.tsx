@@ -2,21 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useLanguage, LangType } from "../context/LanguageContext";
-
-// 🟢 BYPASS TÁCTICO: Se ha eliminado la dependencia de 'next/font/google' que causaba errores en Turbopack.
-// Ahora usaremos clases nativas y veloces de Tailwind (font-sans y font-serif) para el diseño.
+import logoIcon from "./icon.png";
 
 const translations = {
   es: {
     nav: {
-      clinica: "Software Clínico",
-      directorio: "Directorio Clínico", // 🟢 Nuevo acceso
+      clinica: "Plataforma",
+      directorio: "Directorio",
       comunidad: "Comunidad",
-      convocatorias: "Bolsa de Empleo",
+      convocatorias: "Empleos",
     },
     auth: {
-      prof: "Soy Psicólogo",
+      prof: "Especialistas",
       login: "Iniciar Sesión",
       register: "Crear Cuenta",
     },
@@ -31,10 +30,10 @@ const translations = {
     features: {
       title: "Todo lo que necesitas, integrado.",
       desc: "Hemos construido la plataforma SaaS más avanzada para potenciar tu carrera profesional.",
-      c1Tag: "Software Clínico",
+      c1Tag: "Plataforma Clínica",
       c1Title: "Clínica 360°",
       c1Desc:
-        "Historias clínicas blindadas, agenda inteligente y facturación automatizada. Todo en un panel ejecutivo diseñado para psicólogos de alto rendimiento.",
+        "Historias clínicas blindadas, agenda inteligente y facturación automatizada. Todo en un panel ejecutivo diseñado para médicos y psicólogos de alto rendimiento.",
       c2Tag: "Networking",
       c2Title: "Ecosistema Global",
       c2Desc:
@@ -45,18 +44,18 @@ const translations = {
         "Encuentra vacantes clínicas, alianzas para compartir consultorio e investigaciones académicas remuneradas.",
     },
     footer: {
-      copy: "Clinesfera © 2026. Construido para el futuro de la salud mental.",
+      copy: "Clinesfera © 2026. Construido para el futuro de la salud y el bienestar.",
       privacy: "Política de Privacidad",
     },
   },
   en: {
     nav: {
-      clinica: "Clinical Software",
-      directorio: "Clinical Directory", // 🟢 Nuevo acceso
+      clinica: "Platform",
+      directorio: "Directory",
       comunidad: "Community",
-      convocatorias: "Job Board",
+      convocatorias: "Jobs",
     },
-    auth: { prof: "I'm a Psychologist", login: "Log In", register: "Sign Up" },
+    auth: { prof: "Specialists", login: "Log In", register: "Sign Up" },
     hero: {
       tag: "CLINICAL INNOVATION • ETHICS • TRANSCENDENCE",
       title1: "Precision for your practice.",
@@ -68,10 +67,10 @@ const translations = {
     features: {
       title: "Everything you need, integrated.",
       desc: "We've built the most advanced SaaS platform to boost your professional career.",
-      c1Tag: "Clinical Software",
+      c1Tag: "Clinical Platform",
       c1Title: "360° Clinic",
       c1Desc:
-        "Bulletproof medical records, smart scheduling, and automated billing. All in an executive dashboard designed for high-performance psychologists.",
+        "Bulletproof medical records, smart scheduling, and automated billing. All in an executive dashboard designed for high-performance doctors and psychologists.",
       c2Tag: "Networking",
       c2Title: "Global Ecosystem",
       c2Desc:
@@ -82,18 +81,18 @@ const translations = {
         "Find clinical vacancies, alliances to share office space, and paid academic research opportunities.",
     },
     footer: {
-      copy: "Clinesfera © 2026. Built for the future of mental health.",
+      copy: "Clinesfera © 2026. Built for the future of health and wellness.",
       privacy: "Privacy Policy",
     },
   },
   zh: {
     nav: {
-      clinica: "临床软件",
-      directorio: "临床名录",
+      clinica: "平台",
+      directorio: "名录",
       comunidad: "社区",
-      convocatorias: "招聘板",
+      convocatorias: "招聘",
     },
-    auth: { prof: "我是心理学家", login: "登录", register: "注册账户" },
+    auth: { prof: "专业人士", login: "登录", register: "注册账户" },
     hero: {
       tag: "临床创新 • 伦理 • 超越",
       title1: "精准管理您的诊所。",
@@ -105,10 +104,10 @@ const translations = {
     features: {
       title: "您需要的一切，全面集成。",
       desc: "我们构建了最先进的 SaaS 平台来推动您的职业生涯。",
-      c1Tag: "临床软件",
+      c1Tag: "临床平台",
       c1Title: "360° 诊所",
       c1Desc:
-        "无懈可击的病历，智能排班和自动计费。专为高绩效心理学家设计的执行仪表板。",
+        "无懈可击的病历，智能排班和自动计费。专为医生和心理学家设计的执行仪表板。",
       c2Tag: "网络",
       c2Title: "全球生态系统",
       c2Desc: "加入专家社区。分享知识，获得证书并扩展您的网络。",
@@ -117,19 +116,19 @@ const translations = {
       c3Desc: "寻找临床空缺、共享办公室的联盟和带薪学术研究机会。",
     },
     footer: {
-      copy: "Clinesfera © 2026. 为心理健康的未来而建。",
+      copy: "Clinesfera © 2026. 为健康与福祉的未来而建。",
       privacy: "隐私政策",
     },
   },
   hi: {
     nav: {
-      clinica: "क्लिनिकल सॉफ्टवेयर",
-      directorio: "क्लिनिकल निर्देशिका",
+      clinica: "प्लेटफ़ॉर्म",
+      directorio: "निर्देशिका",
       comunidad: "समुदाय",
-      convocatorias: "नौकरी बोर्ड",
+      convocatorias: "नौकरियां",
     },
     auth: {
-      prof: "मैं एक मनोवैज्ञानिक हूँ",
+      prof: "विशेषज्ञ",
       login: "लॉग इन करें",
       register: "खाता बनाएं",
     },
@@ -144,10 +143,10 @@ const translations = {
     features: {
       title: "आपकी जरूरत की हर चीज, एकीकृत।",
       desc: "हमने आपके पेशेवर करियर को बढ़ावा देने के लिए सबसे उन्नत SaaS प्लेटफॉर्म बनाया है।",
-      c1Tag: "क्लिनिकल सॉफ्टवेयर",
+      c1Tag: "क्लिनिकल प्लेटफ़ॉर्म",
       c1Title: "360° क्लिनिक",
       c1Desc:
-        "बुलेटप्रूफ मेडिकल रिकॉर्ड, स्मार्ट शेड्यूलिंग और स्वचालित बिलिंग। उच्च प्रदर्शन वाले मनोवैज्ञानिकों के लिए डिज़ाइन किया गया एक कार्यकारी डैशबोर्ड।",
+        "बुलेटप्रूफ मेडिकल रिकॉर्ड, स्मार्ट शेड्यूलिंग और स्वचालित बिलिंग। डॉक्टरों और मनोवैज्ञानिकों के लिए डिज़ाइन किया गया एक कार्यकारी डैशबोर्ड।",
       c2Tag: "नेटवर्किंग",
       c2Title: "वैश्विक पारिस्थितिकी तंत्र",
       c2Desc:
@@ -158,19 +157,19 @@ const translations = {
         "नैदानिक ​​रिक्तियां, कार्यालय स्थान साझा करने के लिए गठबंधन और सशुल्क शैक्षणिक शोध अवसर खोजें।",
     },
     footer: {
-      copy: "Clinesfera © 2026. मानसिक स्वास्थ्य के भविष्य के लिए निर्मित।",
+      copy: "Clinesfera © 2026. स्वास्थ्य और कल्याण के भविष्य के लिए निर्मित।",
       privacy: "गोपनीयता नीति",
     },
   },
   fr: {
     nav: {
-      clinica: "Logiciel Clinique",
-      directorio: "Annuaire Clinique",
+      clinica: "Plateforme",
+      directorio: "Annuaire",
       comunidad: "Communauté",
-      convocatorias: "Offres d'emploi",
+      convocatorias: "Emplois",
     },
     auth: {
-      prof: "Je suis Psychologue",
+      prof: "Spécialistes",
       login: "Connexion",
       register: "Créer un Compte",
     },
@@ -185,10 +184,10 @@ const translations = {
     features: {
       title: "Tout ce dont vous avez besoin, intégré.",
       desc: "Nous avons construit la plateforme SaaS la plus avancée pour stimuler votre carrière.",
-      c1Tag: "Logiciel Clinique",
+      c1Tag: "Plateforme Clinique",
       c1Title: "Clinique 360°",
       c1Desc:
-        "Dossiers médicaux blindés, planification intelligente et facturation automatisée. Le tout dans un tableau de bord conçu pour les psychologues.",
+        "Dossiers médicaux blindés, planification intelligente et facturation automatisée. Le tout dans un tableau de bord conçu pour les médecins et psychologues.",
       c2Tag: "Réseautage",
       c2Title: "Écosystème Global",
       c2Desc:
@@ -199,19 +198,19 @@ const translations = {
         "Trouvez des postes cliniques, des alliances pour partager des cabinets et des opportunités de recherche.",
     },
     footer: {
-      copy: "Clinesfera © 2026. Construit pour l'avenir de la santé mentale.",
+      copy: "Clinesfera © 2026. Construit pour l'avenir de la santé et du bien-être.",
       privacy: "Politique de Confidentialité",
     },
   },
   ar: {
     nav: {
-      clinica: "البرمجيات السريرية",
-      directorio: "الدليل السريري",
+      clinica: "المنصة",
+      directorio: "الدليل",
       comunidad: "المجتمع",
-      convocatorias: "فرص العمل",
+      convocatorias: "الوظائف",
     },
     auth: {
-      prof: "أنا طبيب نفسي",
+      prof: "للمختصين",
       login: "تسجيل الدخول",
       register: "إنشاء حساب",
     },
@@ -226,10 +225,10 @@ const translations = {
     features: {
       title: "كل ما تحتاجه، مدمج.",
       desc: "لقد بنينا المنصة الأكثر تقدمًا لتعزيز حياتك المهنية.",
-      c1Tag: "البرمجيات السريرية",
+      c1Tag: "المنصة السريرية",
       c1Title: "عيادة 360 درجة",
       c1Desc:
-        "سجلات طبية مشفرة، جدولة ذكية، وفواتير آلية. لوحة تحكم تنفيذية مصممة لعلماء النفس.",
+        "سجلات طبية مشفرة، جدولة ذكية، وفواتير آلية. لوحة تحكم تنفيذية مصممة للأطباء وعلماء النفس.",
       c2Tag: "التواصل",
       c2Title: "نظام بيئي عالمي",
       c2Desc:
@@ -240,7 +239,7 @@ const translations = {
         "ابحث عن وظائف سريرية، وتحالفات لمشاركة العيادات، وأبحاث أكاديمية.",
     },
     footer: {
-      copy: "Clinesfera © 2026. بنيت لمستقبل الصحة النفسية.",
+      copy: "Clinesfera © 2026. بنيت لمستقبل الصحة والعافية.",
       privacy: "سياسة الخصوصية",
     },
   },
@@ -267,37 +266,41 @@ export default function LandingPage() {
       dir={isRtl ? "rtl" : "ltr"}
       className="min-h-screen bg-slate-50 dark:bg-[#050505] text-slate-900 dark:text-white selection:bg-indigo-500/30 transition-colors duration-300 font-sans"
     >
-      <header className="fixed top-0 w-full bg-white/70 dark:bg-[#050505]/70 backdrop-blur-2xl border-b border-slate-200/50 dark:border-white/5 z-50 transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+      <header className="fixed top-0 w-full bg-white/75 dark:bg-[#050505]/75 backdrop-blur-2xl border-b border-slate-200/60 dark:border-white/10 z-50 transition-colors duration-300">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-72px flex items-center justify-between gap-4">
+          {/* 1. MARCA */}
           <Link
             href="/"
-            className="flex items-center gap-3 group cursor-pointer"
+            className="flex items-center gap-2.5 shrink-0 group cursor-pointer"
           >
-            <div className="w-10 h-10 bg-linear-to-br from-indigo-600 to-teal-500 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
-              <span className="text-white font-black text-xl font-serif">
-                Ψ
-              </span>
-            </div>
-            <span className="font-black text-2xl tracking-tight text-slate-900 dark:text-white font-sans">
+            <Image
+              src={logoIcon}
+              alt="Logo Clinesfera"
+              width={36}
+              height={36}
+              priority
+              className="w-9 h-9 rounded-xl object-cover shadow-md shadow-indigo-500/20 ring-1 ring-slate-200/80 dark:ring-white/15 transition-transform duration-300 group-hover:scale-105"
+            />
+            <span className="font-black text-xl tracking-tight text-slate-900 dark:text-white font-sans whitespace-nowrap">
               Clinesfera
             </span>
           </Link>
 
-          <nav className="hidden md:flex gap-8 font-bold text-sm text-slate-600 dark:text-slate-300 tracking-wide">
+          {/* 2. NAVEGACIÓN CENTRAL */}
+          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 bg-slate-100/80 dark:bg-white/0.04 border border-slate-200/70 dark:border-white/10 rounded-full px-1.5 py-1">
             <a
               href="#soluciones"
-              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/10 transition-all whitespace-nowrap"
             >
               {t.nav.clinica}
             </a>
 
-            {/* 🟢 NUEVO BOTÓN: DIRECTORIO PÚBLICO */}
             <Link
               href="/directorio"
-              className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors flex items-center gap-1"
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition-all flex items-center gap-1.5 whitespace-nowrap"
             >
               <svg
-                className="w-4 h-4"
+                className="w-3.5 h-3.5 shrink-0"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -305,7 +308,7 @@ export default function LandingPage() {
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeWidth={2}
+                  strokeWidth={2.2}
                   d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
                 />
               </svg>
@@ -314,26 +317,30 @@ export default function LandingPage() {
 
             <Link
               href="/comunidad"
-              className="hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-white dark:hover:bg-white/10 transition-all whitespace-nowrap"
             >
               {t.nav.comunidad}
             </Link>
+
             <Link
               href="/comunidad/convocatorias"
-              className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-white dark:hover:bg-white/10 transition-all whitespace-nowrap"
             >
               {t.nav.convocatorias}
             </Link>
           </nav>
 
-          <div className="hidden md:flex items-center gap-6">
+          {/* 3. ACCIONES DERECHA */}
+          <div className="hidden lg:flex items-center gap-3 xl:gap-4 shrink-0">
             <div className="relative">
               <button
                 onClick={() => setMenuIdiomas(!menuIdiomas)}
-                className="flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-white/5 px-3 py-2 rounded-full text-sm font-bold transition-colors focus:outline-none"
+                className="flex items-center gap-1.5 hover:bg-slate-100 dark:hover:bg-white/10 border border-transparent hover:border-slate-200 dark:hover:border-white/10 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-600 dark:text-slate-300 transition-all focus:outline-none whitespace-nowrap"
               >
-                {idiomasDisponibles.find((i) => i.code === lang)?.flag}{" "}
-                {lang.toUpperCase()}
+                <span>
+                  {idiomasDisponibles.find((i) => i.code === lang)?.flag}
+                </span>
+                <span>{lang.toUpperCase()}</span>
               </button>
 
               {menuIdiomas && (
@@ -345,7 +352,11 @@ export default function LandingPage() {
                         setLang(idioma.code as LangType);
                         setMenuIdiomas(false);
                       }}
-                      className={`w-full text-left px-4 py-3 text-sm font-bold transition-colors ${lang === idioma.code ? "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400" : "hover:bg-slate-50 dark:hover:bg-white/5"}`}
+                      className={`w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors ${
+                        lang === idioma.code
+                          ? "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400"
+                          : "hover:bg-slate-50 dark:hover:bg-white/5"
+                      }`}
                     >
                       {idioma.flag} {idioma.label}
                     </button>
@@ -354,35 +365,38 @@ export default function LandingPage() {
               )}
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="w-px h-4 bg-slate-300 dark:bg-white/15"></div>
+
+            <div className="flex items-center gap-3 xl:gap-4">
               <Link
                 href="/login-personal"
-                className="text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-white transition-colors tracking-wide"
+                className="text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-white transition-colors whitespace-nowrap"
               >
                 {t.auth.prof}
               </Link>
-              <div className="w-px h-5 bg-slate-300 dark:bg-slate-700"></div>
               <Link
                 href="/login"
-                className="text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-white transition-colors tracking-wide"
+                className="text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-white transition-colors whitespace-nowrap"
               >
                 {t.auth.login}
               </Link>
               <Link
                 href="/registro"
-                className="bg-linear-to-r from-indigo-600 via-purple-600 to-teal-500 text-white font-black py-2.5 px-6 rounded-full hover:scale-105 hover:shadow-lg hover:shadow-purple-500/30 transition-all duration-300 text-sm tracking-wide ml-2"
+                className="bg-linear-to-r from-indigo-600 via-purple-600 to-teal-500 text-white font-bold py-2 px-4.5 rounded-full hover:scale-[1.03] hover:shadow-lg hover:shadow-purple-500/30 transition-all duration-300 text-[13px] tracking-wide whitespace-nowrap"
               >
                 {t.auth.register}
               </Link>
             </div>
           </div>
 
+          {/* BOTÓN MÓVIL / TABLET */}
           <button
             onClick={() => setMenuAbierto(!menuAbierto)}
-            className="md:hidden p-2 text-slate-600 dark:text-white"
+            aria-label="Abrir menú"
+            className="lg:hidden p-2 rounded-lg text-slate-600 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
           >
             <svg
-              className="w-7 h-7"
+              className="w-6 h-6"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -397,15 +411,14 @@ export default function LandingPage() {
           </button>
         </div>
 
-        {/* MENÚ MÓVIL */}
+        {/* MENÚ MÓVIL / TABLET */}
         {menuAbierto && (
-          <div className="md:hidden absolute top-20 left-0 w-full bg-white dark:bg-[#0a0a0a] border-b border-slate-200 dark:border-white/5 shadow-2xl animate-in slide-in-from-top-2 p-6 flex flex-col gap-6">
-            <nav className="flex flex-col gap-4 font-bold text-lg">
+          <div className="lg:hidden absolute top-72px left-0 w-full bg-white dark:bg-[#0a0a0a] border-b border-slate-200 dark:border-white/10 shadow-2xl animate-in slide-in-from-top-2 p-6 flex flex-col gap-6">
+            <nav className="flex flex-col gap-4 font-bold text-base">
               <a href="#soluciones" onClick={() => setMenuAbierto(false)}>
                 {t.nav.clinica}
               </a>
 
-              {/* 🟢 NUEVO BOTÓN: DIRECTORIO PÚBLICO (MÓVIL) */}
               <Link
                 href="/directorio"
                 onClick={() => setMenuAbierto(false)}
@@ -440,7 +453,8 @@ export default function LandingPage() {
                 {t.footer.privacy}
               </Link>
             </nav>
-            <div className="grid grid-cols-2 gap-2">
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {idiomasDisponibles.map((idioma) => (
                 <button
                   key={idioma.code}
@@ -448,28 +462,36 @@ export default function LandingPage() {
                     setLang(idioma.code as LangType);
                     setMenuAbierto(false);
                   }}
-                  className={`py-2 rounded-lg text-sm font-bold border ${lang === idioma.code ? "bg-indigo-50 text-indigo-600 border-indigo-200 dark:bg-indigo-900/30 dark:border-indigo-500/30 dark:text-indigo-400" : "bg-slate-50 border-slate-200 dark:bg-white/5 dark:border-white/10"}`}
+                  className={`py-2 rounded-lg text-sm font-bold border ${
+                    lang === idioma.code
+                      ? "bg-indigo-50 text-indigo-600 border-indigo-200 dark:bg-indigo-900/30 dark:border-indigo-500/30 dark:text-indigo-400"
+                      : "bg-slate-50 border-slate-200 dark:bg-white/5 dark:border-white/10"
+                  }`}
                 >
                   {idioma.flag} {idioma.label}
                 </button>
               ))}
             </div>
+
             <div className="flex flex-col gap-3">
               <Link
                 href="/registro"
-                className="w-full bg-linear-to-r from-indigo-600 via-purple-600 to-teal-500 text-white text-center font-black py-4 rounded-xl text-lg shadow-lg shadow-purple-500/20"
+                onClick={() => setMenuAbierto(false)}
+                className="w-full bg-linear-to-r from-indigo-600 via-purple-600 to-teal-500 text-white text-center font-black py-3.5 rounded-xl text-base shadow-lg shadow-purple-500/20"
               >
                 {t.auth.register}
               </Link>
               <Link
                 href="/login"
-                className="w-full bg-slate-900 dark:bg-white text-white dark:text-black text-center font-black py-4 rounded-xl text-lg"
+                onClick={() => setMenuAbierto(false)}
+                className="w-full bg-slate-900 dark:bg-white text-white dark:text-black text-center font-black py-3.5 rounded-xl text-base"
               >
                 {t.auth.login}
               </Link>
               <Link
                 href="/login-personal"
-                className="w-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-center font-bold py-4 rounded-xl"
+                onClick={() => setMenuAbierto(false)}
+                className="w-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-center font-bold py-3.5 rounded-xl text-base"
               >
                 {t.auth.prof}
               </Link>
@@ -478,9 +500,7 @@ export default function LandingPage() {
         )}
       </header>
 
-      {/* ==================================================== */}
-      {/* EL RESTO DE LA PÁGINA (Sin cambios visuales)           */}
-      {/* ==================================================== */}
+      {/* HERO */}
       <section className="relative pt-40 pb-20 md:pt-48 md:pb-32 overflow-hidden">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-600px h-600px bg-indigo-500/20 dark:bg-indigo-600/20 rounded-full blur-[120px] pointer-events-none"></div>
         <div className="absolute top-1/4 left-1/4 w-400px h-400px bg-teal-400/20 dark:bg-teal-500/20 rounded-full blur-[100px] pointer-events-none"></div>
@@ -536,6 +556,7 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* SOLUCIONES */}
       <section id="soluciones" className="py-24 relative z-20">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-16 md:mb-24">
@@ -708,7 +729,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-2 opacity-60">
             <span className="font-black tracking-[0.2em] text-[10px] text-slate-900 dark:text-white uppercase">
-              CLINESFERA ECOSISTEMA · PSICLINIC
+              CLINESFERA · SALUD Y BIENESTAR
             </span>
           </div>
           <p className="text-slate-500 dark:text-gray-500 text-sm font-medium">
