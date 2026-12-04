@@ -24,7 +24,10 @@ export const metadata: Metadata = {
     locale: "es_EC",
   },
   verification: {
-    google: "S2tlFha2s4yvLYydturB4Kuv_CJc60hTgn1nwbdi_AI",
+    google: [
+      "S2tlFha2s4yvLYydturB4Kuv_CJc60hTgn1nwbdi_AI",
+      "5uyxlxgr80gRltv_ReeD292RSym6gmyG4E8O1jflk5A",
+    ],
   },
 };
 
