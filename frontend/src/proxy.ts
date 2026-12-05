@@ -16,7 +16,14 @@ function getDashboardPorRol(rol: string): string {
 }
 
 export async function proxy(request: NextRequest) {
-  console.log(`\n[PROXY START] Petición a: ${request.nextUrl.pathname}`);
+  const currentPath = request.nextUrl.pathname;
+
+  // VÍA LIBRE INMEDIATA PARA ARCHIVOS DE INDEXACIÓN (SEO)
+  if (currentPath === "/robots.txt" || currentPath === "/sitemap.xml") {
+    return NextResponse.next();
+  }
+
+  console.log(`\n[PROXY START] Petición a: ${currentPath}`);
 
   let supabaseResponse = NextResponse.next({
     request: { headers: request.headers },
@@ -62,8 +69,6 @@ export async function proxy(request: NextRequest) {
     } catch (e) {
       console.error("[PROXY DIAGNÓSTICO] El servidor no pudo autenticar:", e);
     }
-
-    const currentPath = request.nextUrl.pathname;
 
     // VÍA LIBRE PARA APIs
     if (currentPath.startsWith("/api/")) {
@@ -164,6 +169,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
