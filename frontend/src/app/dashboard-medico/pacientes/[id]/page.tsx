@@ -79,6 +79,8 @@ export default function FichaPacienteMedicoPage() {
     tipo: string;
   } | null>(null);
 
+  const historiaBaseId = historiaBase?.id ?? null;
+
   const cargarDatosPrincipales = useCallback(async () => {
     if (!pacienteId) return;
     try {
@@ -114,13 +116,13 @@ export default function FichaPacienteMedicoPage() {
           .insert({
             tenant_id: tu?.tenant_id || null,
             paciente_id: pacienteId,
-            medico_id: user.id, // 🟢 Guardamos usando medico_id
+            medico_id: user.id,
           })
           .select("id")
           .single();
         hBase = nuevaHist;
       }
-      setHistoriaBase(hBase);
+      setHistoriaBase((prev) => (prev?.id === hBase?.id ? prev : hBase));
 
       const resAnamnesis = await supabase
         .from("anamnesis")
@@ -155,13 +157,13 @@ export default function FichaPacienteMedicoPage() {
   }, [pacienteId]);
 
   const cargarNotas = useCallback(async () => {
-    if (!historiaBase) return;
+    if (!historiaBaseId) return;
     setCargandoNotas(true);
     try {
       const { data, error } = await supabase
         .from("hcu_evoluciones")
         .select("*")
-        .eq("historia_clinica_id", historiaBase.id)
+        .eq("historia_clinica_id", historiaBaseId)
         .order("creado_en", { ascending: false });
 
       if (error) throw error;
@@ -179,7 +181,7 @@ export default function FichaPacienteMedicoPage() {
     } finally {
       setCargandoNotas(false);
     }
-  }, [historiaBase]);
+  }, [historiaBaseId]);
 
   const cargarDocumentos = useCallback(async () => {
     if (!pacienteId) return;
@@ -199,21 +201,31 @@ export default function FichaPacienteMedicoPage() {
     }
   }, [pacienteId]);
 
+  // 1. Cargar datos base del paciente solo cuando cambia el ID
   useEffect(() => {
-    const ejecutarCargas = async () => {
+    const inicializarDatos = async () => {
       await cargarDatosPrincipales();
-      if (pestanaActiva === "evolucion" && historiaBase) await cargarNotas();
-      if (pestanaActiva === "documentos") await cargarDocumentos();
     };
-    ejecutarCargas();
-  }, [
-    pestanaActiva,
-    historiaBase,
-    cargarDatosPrincipales,
-    cargarNotas,
-    cargarDocumentos,
-  ]);
+    void inicializarDatos();
+  }, [cargarDatosPrincipales]);
 
+  // 2. Cargar notas SOAP únicamente al abrir esa pestaña o tener historiaBaseId listo
+  useEffect(() => {
+    if (pestanaActiva !== "evolucion" || !historiaBaseId) return;
+    const inicializarNotas = async () => {
+      await cargarNotas();
+    };
+    void inicializarNotas();
+  }, [pestanaActiva, historiaBaseId, cargarNotas]);
+
+  // 3. Cargar documentos únicamente al abrir la pestaña de documentos
+  useEffect(() => {
+    if (pestanaActiva !== "documentos") return;
+    const inicializarDocumentos = async () => {
+      await cargarDocumentos();
+    };
+    void inicializarDocumentos();
+  }, [pestanaActiva, cargarDocumentos]);
   const subirDocumento = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -260,7 +272,7 @@ export default function FichaPacienteMedicoPage() {
         .insert({
           tenant_id: tenantID,
           paciente_id: pacienteId,
-          medico_id: session.user.id, // 🟢 Adaptado al médico
+          medico_id: session.user.id,
           storage_path: fileName,
           mime_type: file.type,
           size_bytes: file.size,
@@ -325,7 +337,7 @@ export default function FichaPacienteMedicoPage() {
       const { error } = await supabase.from("hcu_evoluciones").insert([
         {
           historia_clinica_id: historiaBase.id,
-          psicologo_id: session?.user.id, // Mantenemos esta columna para compatibilidad
+          psicologo_id: session?.user.id,
           fecha: fechaActual,
           hora: horaActual,
           motivo_sesion: `SUBJETIVO Y OBJETIVO:\n${nuevaNota.subjetivo}\n${nuevaNota.objetivo}`,
@@ -615,7 +627,19 @@ export default function FichaPacienteMedicoPage() {
                 <div className="flex justify-end gap-3 pt-4">
                   <button
                     type="button"
-                    onClick={() => setEditandoAnamnesis(false)}
+                    onClick={() => {
+                      if (anamnesis) {
+                        setFormAnamnesis({
+                          motivo_consulta: anamnesis.motivo_consulta || "",
+                          antecedentes_personales:
+                            anamnesis.antecedentes_medicos || "",
+                          antecedentes_familiares:
+                            anamnesis.antecedentes_familiares || "",
+                          historia_personal: anamnesis.historia_personal || "",
+                        });
+                      }
+                      setEditandoAnamnesis(false);
+                    }}
                     className="px-6 py-3 font-bold text-slate-500 hover:bg-slate-200 rounded-xl"
                   >
                     Cancelar
