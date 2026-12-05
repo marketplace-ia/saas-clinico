@@ -24,49 +24,66 @@ export async function POST(req: Request) {
 
     const {
       psicologo_id,
+      medico_id,
       paciente_correo,
       paciente_nombre,
       fecha,
       hora_inicio,
       paciente_telefono,
       modalidad,
+      estado,
     } = body;
 
-    if (!psicologo_id || !paciente_correo || !fecha || !hora_inicio) {
+    const profesionalId = medico_id || psicologo_id;
+    const esMedico = Boolean(medico_id && !psicologo_id);
+    const columnaProfesional = esMedico ? "medico_id" : "psicologo_id";
+
+    if (!profesionalId || !paciente_correo || !fecha || !hora_inicio) {
       return NextResponse.json(
         { error: "Faltan datos obligatorios para agendar." },
         { status: 400 },
       );
     }
 
-    const [pacienteRes, psicologoRes, tenantRes] = await Promise.all([
+    const perfilQuery = esMedico
+      ? supabase
+          .from("perfil_medico")
+          .select("precio_consulta")
+          .eq("medico_id", profesionalId)
+          .maybeSingle()
+      : supabase
+          .from("perfil_psicologo")
+          .select("precio_consulta")
+          .eq("psicologo_id", profesionalId)
+          .maybeSingle();
+
+    const [pacienteRes, profesionalRes, tenantRes] = await Promise.all([
       supabase
         .from("roles_usuarios")
         .select("id")
         .eq("correo", paciente_correo)
         .maybeSingle(),
-      supabase
-        .from("perfil_psicologo")
-        .select("precio_consulta")
-        .eq("psicologo_id", psicologo_id)
-        .maybeSingle(),
+      perfilQuery,
       supabase
         .from("tenant_users")
         .select("tenant_id")
-        .eq("usuario_id", psicologo_id)
+        .eq("usuario_id", profesionalId)
         .maybeSingle(),
     ]);
 
-    const precio = psicologoRes.data?.precio_consulta || 50.0;
+    const precio = profesionalRes.data?.precio_consulta || 50.0;
     const tenant_id = tenantRes.data?.tenant_id || null;
+
+    const horaInicioNormalizada =
+      hora_inicio.length === 5 ? `${hora_inicio}:00` : hora_inicio;
 
     // 1. DOUBLE-BOOKING PREVENTION
     const { data: conflicto } = await supabase
       .from("citas")
       .select("id")
-      .eq("psicologo_id", psicologo_id)
+      .eq(columnaProfesional, profesionalId)
       .eq("fecha", fecha)
-      .eq("hora_inicio", hora_inicio)
+      .eq("hora_inicio", horaInicioNormalizada)
       .neq("estado", "cancelled")
       .neq("estado", "Cancelada")
       .neq("estado", "rejected")
@@ -79,20 +96,21 @@ export async function POST(req: Request) {
       );
     }
 
-    const partesHora = hora_inicio.split(":");
+    const partesHora = horaInicioNormalizada.split(":");
     const horaInt = parseInt(partesHora[0], 10);
     const minutoStr = partesHora[1] || "00";
     const horaFinInt = (horaInt + 1) % 24;
     const hora_fin = `${horaFinInt.toString().padStart(2, "0")}:${minutoStr}:00`;
 
-    // 🟢 2. CORRECCIÓN DE MODALIDAD Y GENERACIÓN DE GOOGLE MEET
+    // 2. MODALIDAD Y GENERACIÓN DE ENLACE VIRTUAL
     const modalidadFinal = modalidad || "Virtual";
     let enlaceReunion = null;
     const esOnline =
-      modalidadFinal === "Online" || modalidadFinal === "Virtual";
+      modalidadFinal === "Online" ||
+      modalidadFinal === "Virtual" ||
+      modalidadFinal === "Teleconsulta";
 
     if (esOnline) {
-      // 🔑 Generamos un link falso de Google Meet con formato oficial (xxx-yyyy-zzz) para activar la UI de tu Sala Virtual Súper Premium
       const chars = "abcdefghijklmnopqrstuvwxyz";
       const g = (len: number) =>
         Array.from({ length: len })
@@ -101,33 +119,28 @@ export async function POST(req: Request) {
       const meetCode = `${g(3)}-${g(4)}-${g(3)}`;
 
       enlaceReunion = `https://meet.google.com/${meetCode}`;
-
-      /*
-      ===============================================================
-      📌 ESPACIO RESERVADO PARA LA INTEGRACIÓN FINAL DE GOOGLE CALENDAR
-      ===============================================================
-      Cuando obtengas las credenciales OAuth 2.0 de Google Cloud, reemplazarás 
-      las 4 líneas de arriba por el código que llame a la API de Google (calendar.events.insert).
-      Google te devolverá el enlace oficial en `response.data.hangoutLink`, 
-      y ese será el que guardes en la variable `enlaceReunion`.
-      ===============================================================
-      */
     }
+
+    const estadosPermitidos = ["requested", "confirmed", "Programada"];
+    const estadoFinal = estadosPermitidos.includes(estado)
+      ? estado
+      : "requested";
 
     // 3. REGISTRAR CITA Y BLOQUEAR EL CALENDARIO
     const { data: cita, error: errCita } = await supabase
       .from("citas")
       .insert({
         tenant_id,
-        psicologo_id,
+        psicologo_id: esMedico ? null : psicologo_id,
+        medico_id: esMedico ? medico_id : null,
         nombre_paciente: paciente_nombre,
         paciente_correo,
         paciente_telefono,
         fecha,
-        hora_inicio,
+        hora_inicio: horaInicioNormalizada,
         hora_fin,
         modalidad: modalidadFinal,
-        estado: "requested", // Usamos "requested" para que el psicólogo deba aprobarla en su agenda, y la hora queda bloqueada.
+        estado: estadoFinal,
         enlace_reunion: enlaceReunion,
       })
       .select("id, enlace_reunion")
@@ -146,7 +159,7 @@ export async function POST(req: Request) {
       .insert({
         tenant_id,
         cita_id: cita.id,
-        psicologo_id,
+        ...(esMedico ? { medico_id } : { psicologo_id }),
         monto_pagado: precio,
         estado_pago: "pending",
       });
@@ -170,8 +183,7 @@ export async function POST(req: Request) {
     // 5. INTENTO DE SINCRONIZACIÓN
     try {
       const appUrl =
-        process.env.NEXT_PUBLIC_APP_URL ||
-        "https://saas-clinico-2ge6.vercel.app";
+        process.env.NEXT_PUBLIC_APP_URL || "https://www.clinesfera.app";
       const syncUrl = `${appUrl}/api/calendario/sync`;
 
       await fetch(syncUrl, {

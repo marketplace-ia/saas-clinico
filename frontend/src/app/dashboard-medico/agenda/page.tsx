@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 interface Cita {
   id: string;
   nombre_paciente: string;
-  paciente_email?: string;
+  paciente_correo?: string;
   paciente_telefono?: string;
   fecha: string;
   hora_inicio: string;
@@ -55,7 +55,7 @@ export default function AgendaMedicoPage() {
       const { data, error } = await supabase
         .from("citas")
         .select("*")
-        .eq("medico_id", user.id) // 🟢 Adaptado para médicos
+        .eq("medico_id", user.id)
         .eq("fecha", diaFiltro)
         .order("hora_inicio", { ascending: true });
 
@@ -115,7 +115,7 @@ export default function AgendaMedicoPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          medico_id: user.id, // 🟢 La API debe recibir el medico_id
+          medico_id: user.id,
           paciente_nombre: nuevaCita.nombre_paciente,
           paciente_correo:
             nuevaCita.paciente_email || "sin_correo@clinesfera.com",
@@ -123,6 +123,7 @@ export default function AgendaMedicoPage() {
           fecha: diaFiltro,
           hora_inicio: nuevaCita.hora_inicio,
           modalidad: nuevaCita.modalidad,
+          estado: "confirmed",
         }),
       });
 
@@ -218,7 +219,10 @@ export default function AgendaMedicoPage() {
           </div>
 
           <button
-            onClick={() => setModalAbierto(true)}
+            onClick={() => {
+              setErrorTecnico(null);
+              setModalAbierto(true);
+            }}
             className="bg-slate-900 hover:bg-teal-600 text-white font-black px-6 py-3.5 rounded-2xl transition-all shadow-md flex items-center gap-2 w-full sm:w-auto justify-center"
           >
             <svg
@@ -239,7 +243,7 @@ export default function AgendaMedicoPage() {
         </div>
       </div>
 
-      {errorTecnico && (
+      {errorTecnico && !modalAbierto && (
         <div className="bg-red-50 border border-red-200 rounded-2xl p-6 text-red-700 shadow-sm font-medium mb-6">
           <strong>Error de Sistema:</strong> {errorTecnico}
         </div>
@@ -304,6 +308,7 @@ export default function AgendaMedicoPage() {
                   const horaFormateada = cita.hora_inicio
                     ? cita.hora_inicio.slice(0, 5)
                     : "00:00";
+                  const modalidadLower = (cita.modalidad || "").toLowerCase();
                   return (
                     <tr
                       key={cita.id}
@@ -320,7 +325,7 @@ export default function AgendaMedicoPage() {
                         </div>
                         <div className="text-xs text-slate-500 font-medium mt-0.5">
                           {cita.paciente_telefono ||
-                            cita.paciente_email ||
+                            cita.paciente_correo ||
                             "Sin contacto registrado"}
                         </div>
                       </td>
@@ -349,10 +354,9 @@ export default function AgendaMedicoPage() {
                         {(cita.estado === "confirmed" ||
                           cita.estado === "Programada") && (
                           <div className="flex justify-end gap-2">
-                            {(cita.modalidad.toLowerCase() === "online" ||
-                              cita.modalidad.toLowerCase() === "virtual" ||
-                              cita.modalidad.toLowerCase() ===
-                                "teleconsulta") && (
+                            {(modalidadLower === "online" ||
+                              modalidadLower === "virtual" ||
+                              modalidadLower === "teleconsulta") && (
                               <button
                                 onClick={() =>
                                   router.push(
@@ -425,6 +429,12 @@ export default function AgendaMedicoPage() {
             </div>
 
             <form onSubmit={handleAgendarCita} className="p-6 space-y-5">
+              {errorTecnico && (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-700 text-xs font-bold">
+                  <strong>Error:</strong> {errorTecnico}
+                </div>
+              )}
+
               <div className="bg-teal-50 border border-teal-100 rounded-xl p-3 text-teal-800 text-xs font-bold flex justify-between items-center">
                 <span>Fecha seleccionada:</span>
                 <span className="uppercase tracking-wider">
