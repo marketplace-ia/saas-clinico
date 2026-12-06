@@ -14,12 +14,15 @@ export default function PrivacidadPage() {
         </div>
 
         <h1 className="text-4xl font-black mb-4 text-indigo-600 dark:text-indigo-400">
-          Política de Privacidad — Clinesfera (PsiClinic)
+          Política de Privacidad — Clinesfera
         </h1>
         <p className="text-sm text-slate-500 mb-8">
-          Última actualización: Octubre 2026 | Sitio oficial:{" "}
-          <a href="https://saas-clinico-2ge6.vercel.app" className="underline">
-            https://saas-clinico-2ge6.vercel.app
+          Última actualización: Diciembre 2026 | Sitio oficial:{" "}
+          <a
+            href="https://www.clinesfera.app"
+            className="underline hover:text-indigo-600 dark:hover:text-indigo-400"
+          >
+            https://www.clinesfera.app
           </a>
         </p>
 
@@ -29,12 +32,14 @@ export default function PrivacidadPage() {
               1. Recopilación y Uso de Datos
             </h2>
             <p>
-              Clinesfera (proyecto PsiClinic) es una plataforma SaaS de gestión
-              clínica. Recopilamos información personal básica (nombre, correo
-              electrónico) para la creación de cuentas, y datos operativos
-              necesarios para el funcionamiento de la agenda y expedientes
-              clínicos. Estos datos se utilizan exclusivamente para proveer el
-              servicio al profesional de la salud.
+              Clinesfera es una plataforma SaaS de gestión clínica para médicos,
+              psicólogos y profesionales de la salud. Recopilamos información
+              personal básica (nombre, correo electrónico y datos de contacto)
+              para la creación y gestión de cuentas, así como los datos
+              operativos necesarios para el funcionamiento de la agenda médica y
+              los expedientes clínicos. Estos datos se utilizan exclusivamente
+              para proveer el servicio solicitado por el profesional y sus
+              pacientes.
             </p>
           </section>
 
@@ -43,9 +48,9 @@ export default function PrivacidadPage() {
               2. Uso de Datos de Google API (Google Calendar)
             </h2>
             <p>
-              Nuestra aplicación se integra con Google Calendar para facilitar
-              la gestión de citas de los profesionales. Para que esto funcione,
-              solicitamos permisos de acceso mediante OAuth.
+              Clinesfera se integra de manera opcional con Google Calendar
+              mediante el protocolo OAuth 2.0 para facilitar el agendamiento de
+              consultas clínicas.
             </p>
             <p className="mt-4 p-4 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl font-medium">
               El uso y la transferencia por parte de Clinesfera a cualquier otra
@@ -54,7 +59,7 @@ export default function PrivacidadPage() {
               <a
                 href="https://developers.google.com/terms/api-services-user-data-policy"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="text-indigo-600 dark:text-indigo-400 underline"
               >
                 Política de datos de usuario de los servicios API de Google
@@ -63,34 +68,50 @@ export default function PrivacidadPage() {
             </p>
             <ul className="list-disc pl-6 mt-4 space-y-2">
               <li>
-                <strong>Qué datos recopilamos:</strong> Accedemos a los eventos
-                y disponibilidad de su Google Calendar para sincronizar las
-                citas creadas en Clinesfera.
+                <strong>Permisos solicitados:</strong> Solicitamos únicamente el
+                permiso de eventos de Google Calendar (
+                <code>calendar.events</code>) cuando el profesional decide
+                vincular su cuenta de Google.
               </li>
               <li>
-                <strong>Cómo usamos los datos:</strong> La información se lee y
-                escribe estrictamente para mantener su agenda sincronizada
-                bidireccionalmente. No usamos los datos de Google para entrenar
-                modelos de IA ni extraer información personal ajena al servicio.
+                <strong>Cómo usamos los datos:</strong> Utilizamos este permiso
+                estrictamente para crear eventos de citas programadas en
+                Clinesfera dentro del calendario del profesional, generar
+                enlaces de Google Meet para teleconsultas y enviar invitaciones
+                al correo electrónico del paciente. No leemos, modificamos ni
+                eliminamos eventos personales ajenos a Clinesfera, ni utilizamos
+                datos de Google para publicidad o entrenamiento de modelos de
+                inteligencia artificial.
               </li>
               <li>
-                <strong>Almacenamiento:</strong> Los tokens de acceso a Google
-                se almacenan de forma segura utilizando encriptación. No
-                compartimos, vendemos ni transferimos sus datos a terceros.
+                <strong>Almacenamiento y protección:</strong> Los tokens de
+                acceso y actualización de Google se almacenan de forma segura en
+                nuestra base de datos protegida únicamente para ejecutar la
+                sincronización autorizada. No vendemos, alquilamos ni
+                transferimos datos de usuarios de Google a terceros.
               </li>
             </ul>
           </section>
 
           <section>
             <h2 className="text-2xl font-bold mb-4 text-slate-900 dark:text-white">
-              3. Seguridad y Derechos del Usuario
+              3. Seguridad, Revocación y Derechos del Usuario
             </h2>
             <p>
-              Implementamos medidas de seguridad técnicas para proteger su
-              información. Usted puede revocar el acceso a su cuenta de Google
-              en cualquier momento desde su panel de seguridad de Google.
-              Asimismo, tiene derecho a solicitar la eliminación completa de su
-              cuenta y datos asociados en Clinesfera.
+              Implementamos medidas de seguridad técnicas y administrativas para
+              proteger su información. Usted puede revocar el acceso de
+              Clinesfera a su cuenta de Google en cualquier momento desde la{" "}
+              <a
+                href="https://myaccount.google.com/permissions"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-indigo-600 dark:text-indigo-400 underline"
+              >
+                configuración de permisos de su cuenta de Google
+              </a>
+              . Asimismo, tiene derecho a solicitar el acceso, rectificación o
+              eliminación completa de su cuenta y de todos los datos asociados
+              en Clinesfera escribiéndonos a nuestro correo de contacto.
             </p>
           </section>
 
@@ -99,8 +120,14 @@ export default function PrivacidadPage() {
               4. Contacto
             </h2>
             <p>
-              Para dudas sobre el manejo de sus datos o sobre esta política,
-              contáctenos en: soporte@clinesfera.com
+              Para dudas sobre el manejo de sus datos, solicitudes de
+              eliminación o consultas sobre esta política, contáctenos en:{" "}
+              <a
+                href="mailto:pinedaesteban535@gmail.com"
+                className="text-indigo-600 dark:text-indigo-400 underline font-medium"
+              >
+                pinedaesteban535@gmail.com
+              </a>
             </p>
           </section>
         </div>
