@@ -17,6 +17,7 @@ export default function PerfilPage() {
   const [perfilExiste, setPerfilExiste] = useState(false);
 
   const [cargandoGoogle, setCargandoGoogle] = useState(false);
+  const [desconectandoGoogle, setDesconectandoGoogle] = useState(false);
   const [conectadoGoogle, setConectadoGoogle] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [cargandoPerfil, setCargandoPerfil] = useState(true);
@@ -118,6 +119,46 @@ export default function PerfilPage() {
   const conectarGoogleCalendar = () => {
     setCargandoGoogle(true);
     window.location.href = "/api/calendario/conectar";
+  };
+
+  const desconectarGoogleCalendar = async () => {
+    const confirmar = window.confirm(
+      "¿Deseas desconectar tu cuenta de Google Calendar? Las nuevas citas dejarán de sincronizarse automáticamente.",
+    );
+    if (!confirmar) return;
+
+    setDesconectandoGoogle(true);
+    setMensajeGoogle(null);
+
+    try {
+      const respuesta = await fetch("/api/calendario/desconectar", {
+        method: "POST",
+      });
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(
+          datos.error || "No se pudo desconectar Google Calendar.",
+        );
+      }
+
+      setConectadoGoogle(false);
+      setMensajeGoogle({
+        texto: "Cuenta de Google Calendar desconectada correctamente.",
+        tipo: "exito",
+      });
+    } catch (error: unknown) {
+      const mensaje =
+        error instanceof Error
+          ? error.message
+          : "Hubo un error al desconectar el calendario.";
+      setMensajeGoogle({
+        texto: mensaje,
+        tipo: "error",
+      });
+    } finally {
+      setDesconectandoGoogle(false);
+    }
   };
 
   const guardarCambios = async (e: React.FormEvent) => {
@@ -288,7 +329,7 @@ export default function PerfilPage() {
           </div>
         </div>
 
-        {/* 🟢 SECCIÓN DE INTEGRACIONES DE GOOGLE RESTAURADA */}
+        {/* SECCIÓN DE INTEGRACIONES DE GOOGLE */}
         <div className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200 shadow-sm">
           <h3 className="text-xl font-black text-slate-900 mb-2 flex items-center gap-2">
             <svg
@@ -311,10 +352,10 @@ export default function PerfilPage() {
             automáticamente con tu calendario personal.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 bg-slate-50 rounded-2xl border border-slate-100">
-            <div className="flex items-center gap-4 mb-4 sm:mb-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100">
+            <div className="flex items-center gap-4">
               <svg
-                className="w-8 h-8"
+                className="w-8 h-8 shrink-0"
                 viewBox="0 0 24 24"
                 xmlns="http://www.w3.org/2000/svg"
               >
@@ -338,23 +379,35 @@ export default function PerfilPage() {
               <div>
                 <h4 className="font-bold text-slate-900">Google Calendar</h4>
                 <p className="text-xs text-slate-500 font-medium">
-                  Sincronización bidireccional
+                  Sincronización automática de citas y Google Meet
                 </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={conectarGoogleCalendar}
-              disabled={cargandoGoogle || conectadoGoogle}
-              className={`w-full sm:w-auto px-6 py-2.5 font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 ${conectadoGoogle ? "bg-emerald-50 text-emerald-700 border-2 border-emerald-200 cursor-default" : "bg-white border-2 border-slate-200 hover:border-indigo-600 hover:text-indigo-600 text-slate-700"}`}
-            >
-              {cargandoGoogle
-                ? "Conectando..."
-                : conectadoGoogle
-                  ? "✅ Conectado"
-                  : "Conectar Calendario"}
-            </button>
+            {conectadoGoogle ? (
+              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                <span className="px-4 py-2.5 font-bold rounded-xl bg-emerald-50 text-emerald-700 border-2 border-emerald-200 flex items-center justify-center gap-2 text-sm">
+                  ✅ Conectado
+                </span>
+                <button
+                  type="button"
+                  onClick={desconectarGoogleCalendar}
+                  disabled={desconectandoGoogle}
+                  className="flex-1 sm:flex-none px-4 py-2.5 font-bold rounded-xl bg-white border-2 border-rose-200 hover:bg-rose-50 hover:border-rose-400 text-rose-600 shadow-sm transition-all disabled:opacity-50 text-sm"
+                >
+                  {desconectandoGoogle ? "Desconectando..." : "Desconectar"}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={conectarGoogleCalendar}
+                disabled={cargandoGoogle}
+                className="w-full sm:w-auto px-6 py-2.5 font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 bg-white border-2 border-slate-200 hover:border-indigo-600 hover:text-indigo-600 text-slate-700 disabled:opacity-50"
+              >
+                {cargandoGoogle ? "Conectando..." : "Conectar Calendario"}
+              </button>
+            )}
           </div>
         </div>
 
