@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useLanguage, LangType } from "../context/LanguageContext";
-import logoIcon from "./icon.png";
 
 const translations = {
   es: {
@@ -274,7 +273,7 @@ export default function LandingPage() {
             className="flex items-center gap-2.5 shrink-0 group cursor-pointer"
           >
             <Image
-              src={logoIcon}
+              src="/logo-clinesfera.png"
               alt="Logo Clinesfera"
               width={36}
               height={36}
