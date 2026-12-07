@@ -12,7 +12,17 @@ export const metadata: Metadata = {
     "Plataforma integral de salud y bienestar para médicos, psicólogos y profesionales de la salud. Gestión clínica, agendamiento, expedientes y facturación.",
   applicationName: "Clinesfera",
   alternates: {
-    canonical: "/",
+    canonical: "./",
+  },
+  icons: {
+    icon: [
+      { url: "/logo-clinesfera.png", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
   openGraph: {
     title: "Clinesfera - Plataforma de Salud y Bienestar",
@@ -22,6 +32,14 @@ export const metadata: Metadata = {
     url: "https://www.clinesfera.app",
     type: "website",
     locale: "es_EC",
+    images: [
+      {
+        url: "/logo-clinesfera.png",
+        width: 192,
+        height: 192,
+        alt: "Logo de Clinesfera",
+      },
+    ],
   },
   verification: {
     google: [
@@ -31,11 +49,26 @@ export const metadata: Metadata = {
   },
 };
 
-const websiteJsonLd = {
+const structuredDataJsonLd = {
   "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "Clinesfera",
-  url: "https://www.clinesfera.app",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: "Clinesfera",
+      url: "https://www.clinesfera.app",
+    },
+    {
+      "@type": "Organization",
+      name: "Clinesfera",
+      url: "https://www.clinesfera.app",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://www.clinesfera.app/logo-clinesfera.png",
+        width: 192,
+        height: 192,
+      },
+    },
+  ],
 };
 
 export default function RootLayout({
@@ -48,7 +81,9 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(structuredDataJsonLd),
+          }}
         />
         <LanguageProvider>{children}</LanguageProvider>
       </body>
