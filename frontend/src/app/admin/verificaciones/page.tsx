@@ -18,13 +18,20 @@ interface PerfilPsicologo {
 
 interface PagoSuscripcion {
   id: string;
-  psicologo_id: string;
+  psicologo_id: string | null;
+  medico_id?: string | null;
   referencia_unica: string;
+  ciclo?: "mensual" | "anual" | null;
   monto_esperado: number;
   estado: string;
   comprobante_url: string;
   fecha_creacion: string;
+  rol_profesional?: "medico" | "psicologo";
   perfil_psicologo?: {
+    nombres: string;
+    apellidos: string;
+  } | null;
+  perfil_medico?: {
     nombres: string;
     apellidos: string;
   } | null;
@@ -106,6 +113,10 @@ export default function SuperAdminHubPage() {
         .from("planes")
         .select("id, nombre");
 
+      const { data: dataMedicos } = await supabase
+        .from("perfil_medico")
+        .select("medico_id, nombres, apellidos");
+
       const { data: dataPagos, error: errPagos } = await supabase
         .from("pagos")
         .select(`*, perfil_psicologo (nombres, apellidos)`)
@@ -122,8 +133,22 @@ export default function SuperAdminHubPage() {
           const planAsociado = dataPlanes?.find(
             (plan) => plan.id === pago.entidad_id,
           );
+          const medicoAsociado = pago.medico_id
+            ? dataMedicos?.find((m) => m.medico_id === pago.medico_id)
+            : null;
+
           return {
             ...pago,
+            rol_profesional:
+              pago.medico_id && !pago.psicologo_id
+                ? ("medico" as const)
+                : ("psicologo" as const),
+            perfil_medico: medicoAsociado
+              ? {
+                  nombres: medicoAsociado.nombres,
+                  apellidos: medicoAsociado.apellidos,
+                }
+              : null,
             planes: planAsociado
               ? { id: planAsociado.id, nombre: planAsociado.nombre }
               : null,
@@ -237,7 +262,6 @@ export default function SuperAdminHubPage() {
     }
   };
 
-  // 🟢 RESOLVER TICKET DE SOPORTE (LINTER LIMPIADO)
   const resolverTicket = async (id: string) => {
     if (!confirm("¿Marcar este ticket como resuelto?")) return;
     setProcesandoAccion(id);
@@ -256,15 +280,35 @@ export default function SuperAdminHubPage() {
     }
   };
 
-  const abrirVisorSeguro = async (rutaBucket: string, titulo: string) => {
+  const abrirVisorSeguro = async (
+    rutaBucket: string,
+    titulo: string,
+    bucketExplicit?: "comprobantes_pagos" | "documentos_verificacion",
+  ) => {
     try {
-      let bucketDestino = "comprobantes_pagos";
-      if (rutaBucket.includes("documentos_verificacion")) {
-        bucketDestino = "documentos_verificacion";
-      }
+      const bucketDestino =
+        bucketExplicit ||
+        (rutaBucket.includes("documentos_verificacion")
+          ? "documentos_verificacion"
+          : "comprobantes_pagos");
 
-      const partesUrl = rutaBucket.split("/");
-      const nombreArchivo = partesUrl.pop() || "";
+      const sinQuery = rutaBucket.trim().split("?")[0];
+      const marcador = `/${bucketDestino}/`;
+      const idx = sinQuery.indexOf(marcador);
+      const rutaRelativa =
+        idx !== -1
+          ? decodeURIComponent(sinQuery.slice(idx + marcador.length)).replace(
+              /^\/+/,
+              "",
+            )
+          : sinQuery
+              .replace(new RegExp(`^/?${bucketDestino}/`), "")
+              .replace(/^\/+/, "");
+
+      if (!rutaRelativa) {
+        alert("No hay un archivo válido asociado a este registro.");
+        return;
+      }
 
       const {
         data: { session },
@@ -272,22 +316,21 @@ export default function SuperAdminHubPage() {
 
       const { data, error } = await supabase.storage
         .from(bucketDestino)
-        .createSignedUrl(nombreArchivo, 60);
+        .createSignedUrl(rutaRelativa, 60);
 
-      if (error) {
+      if (error || !data?.signedUrl) {
         console.error("🚨 REPORTE DE ERROR SUPABASE:", error);
         alert(
           `🚨 BLOQUEO DE SEGURIDAD DETECTADO\n\n` +
             `Bucket: ${bucketDestino}\n` +
-            `Archivo: ${nombreArchivo}\n` +
+            `Archivo: ${rutaRelativa}\n` +
             `Admin pidiendo acceso: ${session?.user?.email}\n\n` +
-            `Mensaje: ${error.message}\n\n` +
-            `Diagnóstico: Las políticas (RLS) en Supabase están bloqueando al administrador porque no es el dueño (owner) del archivo.`,
+            `Mensaje: ${error?.message || "Sin URL firmada"}`,
         );
         return;
       }
 
-      const extension = nombreArchivo.split(".").pop()?.toLowerCase();
+      const extension = rutaRelativa.split(".").pop()?.toLowerCase();
       const tipo = extension === "pdf" ? "pdf" : "imagen";
 
       setModalArchivo({
@@ -475,13 +518,41 @@ export default function SuperAdminHubPage() {
                               </p>
                             </td>
                             <td className="py-5 px-6">
-                              <p className="font-bold text-slate-800">
-                                {pago.perfil_psicologo?.nombres
-                                  ? `${pago.perfil_psicologo.nombres} ${pago.perfil_psicologo.apellidos}`
-                                  : "Clínica Privada"}
-                              </p>
-                              <p className="text-xs font-bold text-slate-500">
-                                {pago.planes?.nombre}
+                              <div className="flex items-center gap-2">
+                                <p className="font-bold text-slate-800">
+                                  {pago.rol_profesional === "medico"
+                                    ? pago.perfil_medico?.nombres
+                                      ? `${pago.perfil_medico.nombres} ${pago.perfil_medico.apellidos}`
+                                      : "Médico sin perfil"
+                                    : pago.perfil_psicologo?.nombres
+                                      ? `${pago.perfil_psicologo.nombres} ${pago.perfil_psicologo.apellidos}`
+                                      : "Psicólogo sin perfil"}
+                                </p>
+                                <span
+                                  className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                                    pago.rol_profesional === "medico"
+                                      ? "bg-teal-100 text-teal-700"
+                                      : "bg-indigo-100 text-indigo-700"
+                                  }`}
+                                >
+                                  {pago.rol_profesional === "medico"
+                                    ? "Médico"
+                                    : "Psicólogo"}
+                                </span>
+                              </div>
+                              <p className="text-xs font-bold text-slate-500 mt-0.5 flex items-center gap-1.5">
+                                <span>{pago.planes?.nombre}</span>
+                                {pago.ciclo && (
+                                  <span
+                                    className={`text-[10px] uppercase px-1.5 py-0.5 rounded font-black ${
+                                      pago.ciclo === "anual"
+                                        ? "bg-amber-100 text-amber-800"
+                                        : "bg-slate-100 text-slate-600"
+                                    }`}
+                                  >
+                                    {pago.ciclo}
+                                  </span>
+                                )}
                               </p>
                             </td>
                             <td className="py-5 px-6">
@@ -491,6 +562,7 @@ export default function SuperAdminHubPage() {
                                     abrirVisorSeguro(
                                       pago.comprobante_url,
                                       pago.referencia_unica,
+                                      "comprobantes_pagos",
                                     )
                                   }
                                   className="text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors border border-indigo-100 flex items-center gap-1.5 w-fit"
@@ -623,6 +695,7 @@ export default function SuperAdminHubPage() {
                                   abrirVisorSeguro(
                                     prof.url_documento || "",
                                     prof.nombres || "Documento",
+                                    "documentos_verificacion",
                                   )
                                 }
                                 className="text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors border border-blue-100"
