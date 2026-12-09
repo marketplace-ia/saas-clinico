@@ -12,17 +12,41 @@ interface DatosBancarios {
 }
 
 interface PagoCita {
-  id: string; // 🟢 ID ÚNICO MAESTRO
+  id: string;
   referencia_unica: string;
   monto: number;
   estado: string;
   fecha_creacion: string;
-  psicologo_id: string;
+  tipo_profesional: "medico" | "psicologo" | null;
+  profesional_id: string | null;
   datos_banco?: DatosBancarios | null;
-  nombre_psicologo?: string;
+  nombre_especialista: string;
   recaudacion_id?: string;
-  cita_id?: string;
+  cita_id: string;
 }
+
+const formatearNombreMedico = (
+  nombreComercial?: string | null,
+  nombres?: string | null,
+  apellidos?: string | null,
+) => {
+  if (nombreComercial?.trim()) return nombreComercial.trim();
+  const full = `${nombres || ""} ${apellidos || ""}`.trim();
+  if (!full) return "Médico Especialista";
+  if (/^dr(a)?\./i.test(full)) return full;
+  return `Dr./Dra. ${full}`;
+};
+
+const formatearNombrePsicologo = (
+  nombreComercial?: string | null,
+  nombres?: string | null,
+  apellidos?: string | null,
+) => {
+  if (nombreComercial?.trim()) return nombreComercial.trim();
+  const full = `${nombres || ""} ${apellidos || ""}`.trim();
+  if (!full) return "Psicólogo Especialista";
+  return `Ps. ${full}`;
+};
 
 export default function PagosPacientePage() {
   const [cargando, setCargando] = useState(true);
@@ -42,6 +66,8 @@ export default function PagosPacientePage() {
   const [copiado, setCopiado] = useState<string>("");
 
   useEffect(() => {
+    let cancelado = false;
+
     const inicializarDatos = async () => {
       try {
         const {
@@ -49,23 +75,25 @@ export default function PagosPacientePage() {
           error: sessionError,
         } = await supabase.auth.getSession();
 
-        if (sessionError)
+        if (cancelado) return;
+        if (sessionError) {
           throw new Error(`Error de sesión: ${sessionError.message}`);
+        }
         if (!session?.user?.email) return;
 
         setUsuarioCorreo(session.user.email);
 
-        // 🟢 MEJORA UX: Ordenamos por 'creado_en' para que la cita que acaba de agendar sea siempre la primera
         const { data: citasPaciente, error: citasError } = await supabase
           .from("citas")
-          .select("id, psicologo_id, fecha, estado, creado_en")
+          .select("id, medico_id, psicologo_id, fecha, estado, creado_en")
           .eq("paciente_correo", session.user.email)
           .order("creado_en", { ascending: false });
 
-        if (citasError)
+        if (cancelado) return;
+        if (citasError) {
           throw new Error("No se pudo cargar el historial de citas.");
+        }
         if (!citasPaciente || citasPaciente.length === 0) {
-          setCargando(false);
           return;
         }
 
@@ -76,20 +104,35 @@ export default function PagosPacientePage() {
           .select("*")
           .in("cita_id", idsCitas);
 
+        if (cancelado) return;
+
         const pagosEnriquecidos: PagoCita[] = await Promise.all(
           citasPaciente.map(async (cita) => {
             const rec = recaudaciones?.find((r) => r.cita_id === cita.id);
+            const esMedico = Boolean(cita.medico_id && !cita.psicologo_id);
+            const esPsicologo = Boolean(cita.psicologo_id);
 
-            let datos_banco = null;
-            let nombre_psicologo = "Clínica General";
-            let precio_base = 50;
+            let datos_banco: DatosBancarios | null = null;
+            let nombre_especialista = "Clínica General";
+            let precio_base = esMedico ? 40 : 50;
 
-            if (cita.psicologo_id) {
-              const { data: configDB } = await supabase
-                .from("configuracion_bancaria_psicologo")
-                .select("*")
-                .eq("psicologo_id", cita.psicologo_id)
-                .maybeSingle();
+            if (esMedico && cita.medico_id) {
+              const [{ data: configDB }, { data: perfil }] = await Promise.all([
+                supabase
+                  .from("configuracion_bancaria_medico")
+                  .select(
+                    "banco, tipo_cuenta, numero_cuenta, titular, identificacion",
+                  )
+                  .eq("medico_id", cita.medico_id)
+                  .maybeSingle(),
+                supabase
+                  .from("perfil_medico")
+                  .select(
+                    "nombres, apellidos, nombre_comercial, precio_consulta",
+                  )
+                  .eq("medico_id", cita.medico_id)
+                  .maybeSingle(),
+              ]);
 
               if (configDB) {
                 datos_banco = {
@@ -101,20 +144,53 @@ export default function PagosPacientePage() {
                 };
               }
 
-              const { data: perfil } = await supabase
-                .from("perfil_psicologo")
-                .select("nombres, apellidos, nombre_comercial, precio_consulta")
-                .eq("psicologo_id", cita.psicologo_id)
-                .maybeSingle();
+              if (perfil) {
+                nombre_especialista = formatearNombreMedico(
+                  perfil.nombre_comercial,
+                  perfil.nombres,
+                  perfil.apellidos,
+                );
+                if (perfil.precio_consulta) {
+                  precio_base = Number(perfil.precio_consulta);
+                }
+              }
+            } else if (esPsicologo && cita.psicologo_id) {
+              const [{ data: configDB }, { data: perfil }] = await Promise.all([
+                supabase
+                  .from("configuracion_bancaria_psicologo")
+                  .select(
+                    "banco, tipo_cuenta, numero_cuenta, titular, identificacion",
+                  )
+                  .eq("psicologo_id", cita.psicologo_id)
+                  .maybeSingle(),
+                supabase
+                  .from("perfil_psicologo")
+                  .select(
+                    "nombres, apellidos, nombre_comercial, precio_consulta",
+                  )
+                  .eq("psicologo_id", cita.psicologo_id)
+                  .maybeSingle(),
+              ]);
+
+              if (configDB) {
+                datos_banco = {
+                  banco: configDB.banco,
+                  tipo_cuenta: configDB.tipo_cuenta,
+                  numero_cuenta: configDB.numero_cuenta,
+                  titular: configDB.titular,
+                  identificacion: configDB.identificacion,
+                };
+              }
 
               if (perfil) {
-                nombre_psicologo =
-                  perfil.nombre_comercial ||
-                  (perfil.nombres
-                    ? `Ps. ${perfil.nombres} ${perfil.apellidos}`
-                    : "Profesional Médico");
-                if (perfil.precio_consulta)
-                  precio_base = perfil.precio_consulta;
+                nombre_especialista = formatearNombrePsicologo(
+                  perfil.nombre_comercial,
+                  perfil.nombres,
+                  perfil.apellidos,
+                );
+                if (perfil.precio_consulta) {
+                  precio_base = Number(perfil.precio_consulta);
+                }
               }
             }
 
@@ -125,16 +201,26 @@ export default function PagosPacientePage() {
               cita_id: cita.id,
               recaudacion_id: rec?.id || "",
               referencia_unica: refUnica,
-              monto: rec?.monto_pagado || precio_base,
-              estado: rec?.estado_pago || cita.estado,
+              monto: Number(rec?.monto_pagado || precio_base),
+              estado: rec?.estado_pago || cita.estado || "pending",
               fecha_creacion: cita.creado_en || cita.fecha,
-              psicologo_id: cita.psicologo_id,
-              entidad_id: cita.id,
+              tipo_profesional: esMedico
+                ? "medico"
+                : esPsicologo
+                  ? "psicologo"
+                  : null,
+              profesional_id: esMedico
+                ? cita.medico_id
+                : esPsicologo
+                  ? cita.psicologo_id
+                  : null,
               datos_banco,
-              nombre_psicologo,
-            } as PagoCita;
+              nombre_especialista,
+            };
           }),
         );
+
+        if (cancelado) return;
 
         setPagos(pagosEnriquecidos);
 
@@ -150,22 +236,27 @@ export default function PagosPacientePage() {
         );
         setDeudaTotal(total);
 
-        // Al estar ordenados por creación, el primer pendiente es siempre el más reciente
         if (pendientes.length > 0) {
           setPagoEnFoco(pendientes[0]);
         } else if (pagosEnriquecidos.length > 0) {
           setPagoEnFoco(pagosEnriquecidos[0]);
         }
       } catch (error: unknown) {
-        const mensaje =
-          error instanceof Error ? error.message : "Error desconocido";
-        setErrorCritico(mensaje);
+        if (!cancelado) {
+          const mensaje =
+            error instanceof Error ? error.message : "Error desconocido";
+          setErrorCritico(mensaje);
+        }
       } finally {
-        setCargando(false);
+        if (!cancelado) setCargando(false);
       }
     };
 
-    inicializarDatos();
+    void inicializarDatos();
+
+    return () => {
+      cancelado = true;
+    };
   }, []);
 
   const copiarTexto = (texto: string, id: string) => {
@@ -201,19 +292,32 @@ export default function PagosPacientePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Fallo del servidor");
 
-      setPagos(
-        pagos.map((p) =>
-          p.id === pagoSeleccionado.id
-            ? { ...p, estado: "comprobante_recibido" }
-            : p,
-        ),
+      const actualizados = pagos.map((p) =>
+        p.id === pagoSeleccionado.id ? { ...p, estado: "under_review" } : p,
       );
-      setDeudaTotal(deudaTotal - Number(pagoSeleccionado.monto));
+      setPagos(actualizados);
+
+      const nuevosPendientes = actualizados.filter(
+        (p) =>
+          p.estado === "pendiente_pago" ||
+          p.estado === "pending" ||
+          p.estado === "requested",
+      );
+      setDeudaTotal(
+        nuevosPendientes.reduce((acc, curr) => acc + Number(curr.monto), 0),
+      );
+
+      if (pagoEnFoco?.id === pagoSeleccionado.id) {
+        setPagoEnFoco(
+          nuevosPendientes[0] || { ...pagoEnFoco, estado: "under_review" },
+        );
+      }
+
       setPagoSeleccionado(null);
       setArchivo(null);
 
       alert(
-        "¡Comprobante enviado con éxito! El psicólogo lo revisará en su centro de recaudación.",
+        "¡Comprobante enviado con éxito! El especialista lo revisará en su centro de recaudación.",
       );
     } catch (error: unknown) {
       const mensaje =
@@ -238,7 +342,7 @@ export default function PagosPacientePage() {
       case "under_review":
       case "comprobante_recibido":
         return (
-          <span className="bg-amber-100 text-amber-700 px-2.5 py-1 rounded-md font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
+          <span className="bg-amber-100 text-amber-700 px-2.5 py-1 rounded-md font-bold text-xs uppercase tracking-wider inline-flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse"></span>{" "}
             En Revisión
           </span>
@@ -267,12 +371,13 @@ export default function PagosPacientePage() {
     }
   };
 
-  if (cargando)
+  if (cargando) {
     return (
       <div className="p-10 flex justify-center py-20">
         <div className="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
       </div>
     );
+  }
 
   return (
     <div className="p-6 md:p-10 w-full font-sans animate-in fade-in duration-500 max-w-5xl mx-auto pb-20">
@@ -326,24 +431,38 @@ export default function PagosPacientePage() {
                 Cuenta no configurada
               </h3>
               <p className="text-amber-700 text-sm font-medium leading-relaxed">
-                El especialista <strong>{pagoEnFoco.nombre_psicologo}</strong>{" "}
-                aún no ha configurado la cuenta recaudadora en Clinesfera.
-                Contáctalo por interno.
+                El especialista{" "}
+                <strong>{pagoEnFoco.nombre_especialista}</strong> aún no ha
+                configurado la cuenta recaudadora en Clinesfera. Contáctalo por
+                interno.
               </p>
             </div>
           ) : (
             <div className="bg-slate-900 rounded-3xl p-8 text-white shadow-xl relative overflow-hidden transform transition duration-300 animate-in zoom-in-95">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500 opacity-20 rounded-full blur-3xl transform translate-x-1/2 -translate-y-1/2"></div>
-              <div className="flex justify-between items-center mb-10 relative z-10">
+              <div
+                className={`absolute top-0 right-0 w-64 h-64 opacity-20 rounded-full blur-3xl transform translate-x-1/2 -translate-y-1/2 ${
+                  pagoEnFoco.tipo_profesional === "medico"
+                    ? "bg-teal-500"
+                    : "bg-indigo-500"
+                }`}
+              ></div>
+              <div className="flex justify-between items-center mb-8 relative z-10">
                 <div>
-                  <p className="text-indigo-300 text-xs font-bold tracking-widest mb-1 uppercase">
-                    CUENTA BANCARIA AUTORIZADA
+                  <p
+                    className={`text-xs font-bold tracking-widest mb-1 uppercase ${
+                      pagoEnFoco.tipo_profesional === "medico"
+                        ? "text-teal-300"
+                        : "text-indigo-300"
+                    }`}
+                  >
+                    CUENTA BANCARIA AUTORIZADA ·{" "}
+                    {pagoEnFoco.nombre_especialista}
                   </p>
                   <h3 className="text-2xl font-black text-white">
                     {pagoEnFoco.datos_banco.banco}
                   </h3>
                 </div>
-                <div className="w-12 h-12 bg-white/10 rounded-xl flex items-center justify-center border border-white/10 shadow-inner">
+                <div className="w-12 h-12 bg-white/10 rounded-xl flex items-center justify-center border border-white/10 shadow-inner shrink-0">
                   <svg
                     className="w-6 h-6"
                     fill="none"
@@ -360,7 +479,7 @@ export default function PagosPacientePage() {
                 </div>
               </div>
               <div className="space-y-6 relative z-10">
-                <div className="flex justify-between items-start border-t border-slate-700 pt-6">
+                <div className="flex justify-between items-start border-t border-slate-700 pt-6 gap-4">
                   <div>
                     <p className="text-slate-400 text-[10px] font-bold tracking-widest uppercase mb-1">
                       Titular de la cuenta
@@ -373,6 +492,7 @@ export default function PagosPacientePage() {
                         ID: {pagoEnFoco.datos_banco.identificacion}
                       </p>
                       <button
+                        type="button"
                         onClick={() =>
                           copiarTexto(
                             pagoEnFoco.datos_banco!.identificacion,
@@ -409,10 +529,17 @@ export default function PagosPacientePage() {
                       Nº Cuenta ({pagoEnFoco.datos_banco.tipo_cuenta})
                     </p>
                     <div className="flex items-center justify-end gap-3">
-                      <p className="font-mono font-black text-xl tracking-widest text-indigo-300">
+                      <p
+                        className={`font-mono font-black text-xl tracking-widest ${
+                          pagoEnFoco.tipo_profesional === "medico"
+                            ? "text-teal-300"
+                            : "text-indigo-300"
+                        }`}
+                      >
                         {pagoEnFoco.datos_banco.numero_cuenta}
                       </p>
                       <button
+                        type="button"
                         onClick={() =>
                           copiarTexto(
                             pagoEnFoco.datos_banco!.numero_cuenta,
@@ -462,7 +589,7 @@ export default function PagosPacientePage() {
           <div className="flex-1 flex flex-col gap-4">
             {deudaTotal > 0 ? (
               <>
-                <div className="space-y-3 overflow-y-auto max-h-300px pr-2 hide-scrollbar">
+                <div className="space-y-3 overflow-y-auto max-h-[300px pr-2 hide-scrollbar">
                   {pagos
                     .filter(
                       (p) =>
@@ -474,35 +601,37 @@ export default function PagosPacientePage() {
                       <div
                         key={pago.id}
                         onClick={() => setPagoEnFoco(pago)}
-                        className={`flex justify-between items-center p-4 border rounded-2xl transition-all cursor-pointer group shadow-sm hover:shadow-md ${pagoEnFoco?.id === pago.id ? "bg-indigo-50 border-indigo-300 ring-2 ring-indigo-100" : "bg-white border-slate-200 hover:border-indigo-300"}`}
+                        className={`flex justify-between items-center p-4 border rounded-2xl transition-all cursor-pointer group shadow-sm hover:shadow-md gap-3 ${pagoEnFoco?.id === pago.id ? "bg-indigo-50 border-indigo-300 ring-2 ring-indigo-100" : "bg-white border-slate-200 hover:border-indigo-300"}`}
                       >
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-3 min-w-0">
                           <div
-                            className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl shadow-sm transition-colors ${pagoEnFoco?.id === pago.id ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-400"}`}
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center text-xl shadow-sm transition-colors shrink-0 ${pagoEnFoco?.id === pago.id ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-400"}`}
                           >
                             🩺
                           </div>
-                          <div>
-                            <p className="font-black text-slate-900 text-sm line-clamp-1">
-                              {pago.nombre_psicologo}
+                          <div className="min-w-0">
+                            <p className="font-black text-slate-900 text-sm truncate">
+                              {pago.nombre_especialista}
                             </p>
-                            <p className="text-[10px] text-slate-400 font-mono font-bold mt-1">
+                            <p className="text-[10px] text-slate-400 font-mono font-bold mt-0.5">
                               {pago.referencia_unica}
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-3 shrink-0">
                           <span
-                            className={`font-black text-lg ${pagoEnFoco?.id === pago.id ? "text-indigo-700" : "text-slate-900"}`}
+                            className={`font-black text-base ${pagoEnFoco?.id === pago.id ? "text-indigo-700" : "text-slate-900"}`}
                           >
                             ${Number(pago.monto).toFixed(2)}
                           </span>
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
+                              setPagoEnFoco(pago);
                               setPagoSeleccionado(pago);
                             }}
-                            className="opacity-0 group-hover:opacity-100 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black px-4 py-2 rounded-xl transition-all shadow-md transform active:scale-95"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black px-3.5 py-2 rounded-xl transition-all shadow-sm active:scale-95"
                           >
                             Pagar
                           </button>
@@ -589,10 +718,13 @@ export default function PagosPacientePage() {
                 {pagos.map((pago) => (
                   <tr
                     key={pago.id}
-                    className="hover:bg-slate-50/80 transition-colors"
+                    onClick={() => setPagoEnFoco(pago)}
+                    className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                   >
                     <td className="py-5 px-4 text-slate-500 font-medium">
-                      {new Date(pago.fecha_creacion).toLocaleDateString()}
+                      {new Date(pago.fecha_creacion).toLocaleDateString(
+                        "es-EC",
+                      )}
                     </td>
                     <td className="py-5 px-4 font-mono font-bold text-slate-700">
                       <span className="bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg">
@@ -600,7 +732,7 @@ export default function PagosPacientePage() {
                       </span>
                     </td>
                     <td className="py-5 px-4 text-slate-800 font-bold">
-                      {pago.nombre_psicologo}
+                      {pago.nombre_especialista}
                     </td>
                     <td className="py-5 px-4 text-center">
                       {getEstadoBadge(pago.estado)}
@@ -627,6 +759,7 @@ export default function PagosPacientePage() {
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setPagoSeleccionado(null);
                   setArchivo(null);
@@ -640,7 +773,7 @@ export default function PagosPacientePage() {
             <div className="p-8 text-center">
               <p className="text-sm text-slate-500 mb-6 leading-relaxed">
                 Por favor, adjunta la foto o PDF de la transferencia realizada a{" "}
-                <strong>{pagoSeleccionado.nombre_psicologo}</strong> por el
+                <strong>{pagoSeleccionado.nombre_especialista}</strong> por el
                 valor de{" "}
                 <strong>${Number(pagoSeleccionado.monto).toFixed(2)}</strong>.
               </p>
@@ -656,9 +789,7 @@ export default function PagosPacientePage() {
                     setArchivo(e.target.files ? e.target.files[0] : null)
                   }
                 />
-                <div className="text-4xl mb-4 transform group-hover:scale-110 transition-transform">
-                  📸
-                </div>
+                <div className="text-4xl mb-4">📸</div>
                 {archivo ? (
                   <div>
                     <p className="font-black text-indigo-700 text-sm line-clamp-1">
@@ -681,9 +812,10 @@ export default function PagosPacientePage() {
               </div>
 
               <button
+                type="button"
                 onClick={enviarComprobante}
                 disabled={!archivo || procesando}
-                className="w-full bg-slate-900 hover:bg-indigo-600 disabled:opacity-50 text-white font-black py-4 rounded-2xl transition-all shadow-lg flex justify-center items-center gap-2 transform active:scale-95"
+                className="w-full bg-slate-900 hover:bg-indigo-600 disabled:opacity-50 text-white font-black py-4 rounded-2xl transition-all shadow-lg flex justify-center items-center gap-2 active:scale-95"
               >
                 {procesando ? (
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>

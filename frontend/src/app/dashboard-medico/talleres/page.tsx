@@ -23,7 +23,37 @@ interface InscritoReal {
   id: string;
   nombre: string;
   correo: string;
+  estado_pago: string;
   aprobado: boolean;
+}
+
+interface PerfilEmisorMedico {
+  nombre_completo: string;
+  nombre_comercial: string;
+  especialidad: string;
+  ciudad: string;
+  color_marca: string;
+  registro_senescyt: string;
+  codigo_msp: string;
+}
+
+function escaparHtml(texto: string): string {
+  return texto
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;")
+    .replace(/\n/g, "<br/>");
+}
+
+function formatearNombrePonente(
+  nombres?: string | null,
+  apellidos?: string | null,
+): string {
+  const full = `${nombres || ""} ${apellidos || ""}`.trim();
+  if (!full) return "Médico Especialista";
+  return /^dr(a)?\./i.test(full) ? full : `Dr./Dra. ${full}`;
 }
 
 function GestionCongresosMedicoContent() {
@@ -40,9 +70,20 @@ function GestionCongresosMedicoContent() {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const [misTalleres, setMisTalleres] = useState<Taller[]>([]);
+  const [emisor, setEmisor] = useState<PerfilEmisorMedico>({
+    nombre_completo: "Médico Especialista",
+    nombre_comercial: "Clinesfera",
+    especialidad: "Medicina General",
+    ciudad: "Ecuador",
+    color_marca: "#0d9488",
+    registro_senescyt: "",
+    codigo_msp: "",
+  });
+
   const [eventoCertId, setEventoCertId] = useState<string>("");
+  const [horasCertificado, setHorasCertificado] = useState<string>("4");
   const [inscritos, setInscritos] = useState<InscritoReal[]>([]);
-  const [cargandoInscritos, setCargandoInscritos] = useState(false);
+  const [inscritosEventoId, setInscritosEventoId] = useState<string>("");
 
   const [nuevoTaller, setNuevoTaller] = useState({
     titulo: "",
@@ -65,22 +106,43 @@ function GestionCongresosMedicoContent() {
         } = await supabase.auth.getSession();
         if (!session) return;
 
-        const { data, error } = await supabase
-          .from("talleres")
-          .select("*")
-          .eq("psicologo_id", session.user.id)
-          .order("fecha", { ascending: false });
+        const [resTalleres, resPerfil] = await Promise.all([
+          supabase
+            .from("talleres")
+            .select("*")
+            .eq("medico_id", session.user.id)
+            .order("fecha", { ascending: false }),
+          supabase
+            .from("perfil_medico")
+            .select(
+              "nombres, apellidos, especialidad, nombre_comercial, ciudad, color_marca, registro_senescyt, codigo_msp",
+            )
+            .eq("medico_id", session.user.id)
+            .maybeSingle(),
+        ]);
 
-        if (error) throw error;
-        if (montado && data) {
-          const lista = data as Taller[];
-          setMisTalleres(lista);
-          setEventoCertId((prev) =>
-            prev && lista.some((t) => t.id === prev)
-              ? prev
-              : lista[0]?.id || "",
-          );
+        if (resTalleres.error) throw resTalleres.error;
+
+        if (!montado) return;
+
+        if (resPerfil.data) {
+          const p = resPerfil.data;
+          setEmisor({
+            nombre_completo: formatearNombrePonente(p.nombres, p.apellidos),
+            nombre_comercial: p.nombre_comercial || "Clinesfera",
+            especialidad: p.especialidad || "Medicina General",
+            ciudad: p.ciudad || "Ecuador",
+            color_marca: p.color_marca || "#0d9488",
+            registro_senescyt: p.registro_senescyt || "",
+            codigo_msp: p.codigo_msp || "",
+          });
         }
+
+        const lista = (resTalleres.data as Taller[]) || [];
+        setMisTalleres(lista);
+        setEventoCertId((prev) =>
+          prev && lista.some((t) => t.id === prev) ? prev : lista[0]?.id || "",
+        );
       } catch (error) {
         console.error("Error cargando congresos y eventos:", error);
       } finally {
@@ -100,32 +162,26 @@ function GestionCongresosMedicoContent() {
     let montado = true;
 
     const cargarInscritos = async () => {
-      setCargandoInscritos(true);
       try {
         const { data, error } = await supabase
           .from("taller_inscripciones")
-          .select("*")
+          .select("id, nombre, email, telefono, estado_pago")
           .eq("taller_id", eventoCertId);
 
         if (error) throw error;
 
         if (montado) {
-          const filas = (data || []) as Array<Record<string, unknown>>;
-          const mapeados: InscritoReal[] = filas.map((f, idx) => ({
-            id: String(f.id ?? `${eventoCertId}-${idx}`),
-            nombre: String(
-              f.nombre_participante ??
-                f.nombre ??
-                f.paciente_nombre ??
-                "Participante",
-            ),
-            correo: String(
-              f.correo_participante ??
-                f.correo ??
-                f.email ??
-                f.paciente_correo ??
-                "",
-            ),
+          const filas = (data || []) as Array<{
+            id: string;
+            nombre?: string | null;
+            email?: string | null;
+            estado_pago?: string | null;
+          }>;
+          const mapeados: InscritoReal[] = filas.map((f) => ({
+            id: f.id,
+            nombre: f.nombre?.trim() || "Participante",
+            correo: f.email?.trim() || "",
+            estado_pago: f.estado_pago?.trim() || "confirmado",
             aprobado: true,
           }));
           setInscritos(mapeados);
@@ -134,7 +190,7 @@ function GestionCongresosMedicoContent() {
         console.error("Error cargando inscritos del evento:", error);
         if (montado) setInscritos([]);
       } finally {
-        if (montado) setCargandoInscritos(false);
+        if (montado) setInscritosEventoId(eventoCertId);
       }
     };
 
@@ -161,14 +217,15 @@ function GestionCongresosMedicoContent() {
         .eq("medico_id", session.user.id)
         .maybeSingle();
 
-      const fullNombre = perfil
-        ? `${perfil.nombres || ""} ${perfil.apellidos || ""}`.trim()
-        : "";
-      const ponenteNombre = fullNombre ? `Dr. ${fullNombre}` : "Médico Ponente";
-      const profesion = perfil?.especialidad || "Medicina General";
+      const ponenteNombre = perfil
+        ? formatearNombrePonente(perfil.nombres, perfil.apellidos)
+        : emisor.nombre_completo;
+      const profesion =
+        perfil?.especialidad || emisor.especialidad || "Medicina General";
 
       const nuevoTallerDB = {
-        psicologo_id: session.user.id,
+        medico_id: session.user.id,
+        psicologo_id: null,
         titulo: nuevoTaller.titulo.trim(),
         descripcion: nuevoTaller.descripcion.trim(),
         fecha: nuevoTaller.fecha || "Por definir",
@@ -230,7 +287,7 @@ function GestionCongresosMedicoContent() {
         .from("talleres")
         .delete()
         .eq("id", id)
-        .eq("psicologo_id", session.user.id);
+        .eq("medico_id", session.user.id);
 
       if (error) throw error;
       setRefreshTrigger((prev) => prev + 1);
@@ -252,6 +309,116 @@ function GestionCongresosMedicoContent() {
     setPestana("certificados");
   };
 
+  const imprimirCertificadosSeleccionados = () => {
+    const eventoActual = misTalleres.find((t) => t.id === eventoCertId);
+    const seleccionados = inscritos.filter((p) => p.aprobado);
+
+    if (!eventoActual || seleccionados.length === 0) {
+      alert("Selecciona al menos un asistente para emitir certificados.");
+      return;
+    }
+
+    const accentColor = emisor.color_marca || "#0d9488";
+    const horasNum = Math.max(1, parseInt(horasCertificado, 10) || 1);
+    const credenciales = [
+      emisor.registro_senescyt
+        ? `Reg. SENESCYT: ${escaparHtml(emisor.registro_senescyt)}`
+        : "",
+      emisor.codigo_msp ? `Código MSP: ${escaparHtml(emisor.codigo_msp)}` : "",
+    ]
+      .filter(Boolean)
+      .join(" &nbsp;|&nbsp; ");
+
+    const fechaHoy = new Intl.DateTimeFormat("es-EC", {
+      timeZone: "America/Guayaquil",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(new Date());
+
+    const paginasHtml = seleccionados
+      .map((part, idx) => {
+        const codigo = `EVT-${eventoActual.id.substring(0, 6).toUpperCase()}-${String(idx + 1).padStart(3, "0")}`;
+        return `
+          <section class="cert-page">
+            <div class="cert-frame">
+              <div class="cert-header">
+                <div class="brand">${escaparHtml(emisor.nombre_comercial)}</div>
+                <div class="meta">${escaparHtml(emisor.ciudad)} · ${escaparHtml(fechaHoy)}</div>
+              </div>
+              <div class="cert-body">
+                <p class="eyebrow">CERTIFICADO DE PARTICIPACIÓN</p>
+                <p class="lead">Se otorga el presente reconocimiento a</p>
+                <h1 class="recipient">${escaparHtml(part.nombre)}</h1>
+                <p class="desc">
+                  Por su participación y aprobación en el evento académico
+                  <strong>${escaparHtml(eventoActual.titulo)}</strong>
+                  (${escaparHtml(eventoActual.tipo)} · Modalidad ${escaparHtml(eventoActual.modalidad)}),
+                  realizado el <strong>${escaparHtml(eventoActual.fecha)}</strong>, con una duración de
+                  <strong>${horasNum} hora(s) académicas</strong>.
+                </p>
+              </div>
+              <div class="cert-footer">
+                <div class="sig">
+                  <div class="sig-line"></div>
+                  <div class="sig-name">${escaparHtml(emisor.nombre_completo)}</div>
+                  <div class="sig-sub">${escaparHtml(emisor.especialidad)}</div>
+                  ${credenciales ? `<div class="sig-sub">${credenciales}</div>` : ""}
+                </div>
+                <div class="code">Código de verificación: ${escaparHtml(codigo)}</div>
+              </div>
+            </div>
+          </section>
+        `;
+      })
+      .join("");
+
+    const html = `
+      <!DOCTYPE html>
+      <html lang="es">
+        <head>
+          <meta charset="utf-8" />
+          <title>Certificados - ${escaparHtml(eventoActual.titulo)}</title>
+          <style>
+            @page { size: landscape; margin: 16mm; }
+            body { margin: 0; font-family: Helvetica, Arial, sans-serif; color: #0f172a; }
+            .cert-page { page-break-after: always; min-height: 175mm; display: flex; align-items: stretch; }
+            .cert-page:last-child { page-break-after: auto; }
+            .cert-frame { width: 100%; border: 4px solid ${accentColor}; border-radius: 14px; padding: 28px 36px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; }
+            .cert-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 12px; }
+            .brand { font-size: 20px; font-weight: 800; color: ${accentColor}; }
+            .meta { font-size: 12px; color: #64748b; font-weight: 600; }
+            .cert-body { text-align: center; padding: 20px 28px; }
+            .eyebrow { font-size: 13px; letter-spacing: 3px; font-weight: 800; color: ${accentColor}; margin: 0 0 12px 0; }
+            .lead { font-size: 15px; color: #475569; margin: 0 0 8px 0; }
+            .recipient { font-size: 32px; font-weight: 900; color: #0f172a; margin: 0 0 16px 0; }
+            .desc { font-size: 14.5px; line-height: 1.65; color: #334155; max-width: 720px; margin: 0 auto; }
+            .cert-footer { text-align: center; padding-top: 16px; }
+            .sig-line { width: 260px; border-top: 1.5px solid #334155; margin: 0 auto 8px auto; }
+            .sig-name { font-size: 14px; font-weight: 800; color: #0f172a; }
+            .sig-sub { font-size: 11.5px; color: #475569; margin-top: 2px; }
+            .code { margin-top: 16px; font-size: 10.5px; color: #94a3b8; font-family: monospace; }
+          </style>
+        </head>
+        <body>
+          ${paginasHtml}
+          <script>window.onload = function() { window.print(); };</script>
+        </body>
+      </html>
+    `;
+
+    const win = window.open("", "_blank", "width=1024,height=720");
+    if (!win) {
+      alert(
+        "El navegador bloqueó la ventana emergente. Permite ventanas emergentes para imprimir o guardar los certificados en PDF.",
+      );
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
   if (cargando) {
     return (
       <div className="flex justify-center p-12">
@@ -260,6 +427,10 @@ function GestionCongresosMedicoContent() {
     );
   }
 
+  const cargandoInscritos =
+    pestana === "certificados" &&
+    Boolean(eventoCertId) &&
+    inscritosEventoId !== eventoCertId;
   const aprobadosCount = inscritos.filter((p) => p.aprobado).length;
 
   return (
@@ -275,6 +446,7 @@ function GestionCongresosMedicoContent() {
           </p>
         </div>
         <button
+          type="button"
           onClick={() => setModalAbierto(true)}
           className="bg-teal-600 hover:bg-teal-700 text-white px-6 py-3 rounded-xl font-bold transition-all shadow-md flex items-center gap-2"
         >
@@ -540,11 +712,11 @@ function GestionCongresosMedicoContent() {
           </div>
         </>
       ) : (
-        /* PESTAÑA 2: CERTIFICADOS DE TALLERES Y CONGRESOS (100% DATOS REALES, SIN EJEMPLOS) */
+        /* PESTAÑA 2: CERTIFICADOS DE TALLERES Y CONGRESOS */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-1 space-y-6">
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
-              <h2 className="font-black text-slate-900 mb-4 flex items-center gap-2">
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <h2 className="font-black text-slate-900 flex items-center gap-2">
                 <svg
                   className="w-5 h-5 text-teal-600"
                   fill="none"
@@ -567,26 +739,45 @@ function GestionCongresosMedicoContent() {
                   evento para gestionar los certificados de tus asistentes.
                 </div>
               ) : (
-                <select
-                  value={eventoCertId}
-                  onChange={(e) => setEventoCertId(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-700 font-bold text-sm"
-                >
-                  {misTalleres.map((evt) => (
-                    <option key={evt.id} value={evt.id}>
-                      {evt.titulo}
-                    </option>
-                  ))}
-                </select>
+                <>
+                  <select
+                    value={eventoCertId}
+                    onChange={(e) => setEventoCertId(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-700 font-bold text-sm"
+                  >
+                    {misTalleres.map((evt) => (
+                      <option key={evt.id} value={evt.id}>
+                        {evt.titulo}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                      Horas Académicas del Certificado
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={200}
+                      value={horasCertificado}
+                      onChange={(e) => setHorasCertificado(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-700 font-bold text-sm"
+                    />
+                  </div>
+                </>
               )}
             </div>
 
             <div className="bg-slate-900 rounded-3xl p-6 shadow-xl text-white">
               <h3 className="font-black text-lg mb-1">Aval Profesional</h3>
-              <p className="text-slate-400 text-sm">
-                Los certificados emitidos desde esta sección respaldan la
-                participación con tus credenciales registradas en tu Perfil.
+              <p className="text-slate-400 text-sm mb-3">
+                Los certificados emitidos respaldan la participación con tus
+                credenciales registradas en tu Perfil.
               </p>
+              <div className="text-xs text-teal-300 font-bold border-t border-white/10 pt-3">
+                {emisor.nombre_completo} · {emisor.especialidad}
+              </div>
             </div>
           </div>
 
@@ -619,50 +810,63 @@ function GestionCongresosMedicoContent() {
                   Todavía no hay asistentes inscritos en este evento.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-white border-b border-slate-100">
-                        <th className="py-4 px-6 text-xs font-black text-slate-400 uppercase tracking-wider">
-                          Participante
-                        </th>
-                        <th className="py-4 px-6 text-xs font-black text-slate-400 uppercase tracking-wider text-right">
-                          Emitir Certificado
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {inscritos.map((part) => (
-                        <tr
-                          key={part.id}
-                          className={`transition-colors ${part.aprobado ? "bg-teal-50/30" : "hover:bg-slate-50"}`}
-                        >
-                          <td className="py-4 px-6">
-                            <p className="font-bold text-slate-900">
-                              {part.nombre}
-                            </p>
-                            {part.correo && (
-                              <p className="text-xs font-medium text-slate-500">
-                                {part.correo}
-                              </p>
-                            )}
-                          </td>
-                          <td className="py-4 px-6 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleAprobacion(part.id)}
-                              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${part.aprobado ? "bg-teal-600" : "bg-slate-200"}`}
-                            >
-                              <span
-                                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${part.aprobado ? "translate-x-6" : "translate-x-1"}`}
-                              />
-                            </button>
-                          </td>
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-white border-b border-slate-100">
+                          <th className="py-4 px-6 text-xs font-black text-slate-400 uppercase tracking-wider">
+                            Participante
+                          </th>
+                          <th className="py-4 px-6 text-xs font-black text-slate-400 uppercase tracking-wider text-right">
+                            Emitir Certificado
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {inscritos.map((part) => (
+                          <tr
+                            key={part.id}
+                            className={`transition-colors ${part.aprobado ? "bg-teal-50/30" : "hover:bg-slate-50"}`}
+                          >
+                            <td className="py-4 px-6">
+                              <p className="font-bold text-slate-900">
+                                {part.nombre}
+                              </p>
+                              {part.correo && (
+                                <p className="text-xs font-medium text-slate-500">
+                                  {part.correo}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-4 px-6 text-right">
+                              <button
+                                type="button"
+                                onClick={() => toggleAprobacion(part.id)}
+                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${part.aprobado ? "bg-teal-600" : "bg-slate-200"}`}
+                              >
+                                <span
+                                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${part.aprobado ? "translate-x-6" : "translate-x-1"}`}
+                                />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="p-6 mt-auto bg-slate-50 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={imprimirCertificadosSeleccionados}
+                      disabled={aprobadosCount === 0}
+                      className="w-full bg-slate-900 hover:bg-teal-600 text-white font-black py-4 rounded-xl transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Imprimir / Guardar {aprobadosCount} Certificado(s) PDF
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
