@@ -289,7 +289,7 @@ export default function SidebarMedico() {
           ),
         },
         {
-          name: "Perfil SENESCYT",
+          name: "Perfil",
           path: "/dashboard-medico/perfil",
           icon: (
             <svg

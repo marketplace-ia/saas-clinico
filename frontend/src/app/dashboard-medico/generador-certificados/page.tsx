@@ -5,16 +5,7 @@ import Link from "next/link";
 import { supabase } from "../../../../lib/supabase";
 import SelectorCIE10 from "../../../components/SelectorCIE10";
 
-type TabCertificados = "clinico" | "eventos";
 type TipoCertificadoClinico = "certificado_medico" | "asistencia";
-
-interface Participante {
-  id: string;
-  nombre: string;
-  correo: string;
-  asistencia: number;
-  aprobado: boolean;
-}
 
 interface PacienteResumen {
   id: string;
@@ -36,11 +27,12 @@ interface PerfilEmisor {
 }
 
 function obtenerFechaHoyLocal(): string {
-  const ahora = new Date();
-  const anio = ahora.getFullYear();
-  const mes = String(ahora.getMonth() + 1).padStart(2, "0");
-  const dia = String(ahora.getDate()).padStart(2, "0");
-  return `${anio}-${mes}-${dia}`;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Guayaquil",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 function formatearFechaLarga(yyyyMmDd: string): string {
@@ -72,11 +64,6 @@ function escaparHtml(texto: string): string {
 }
 
 export default function GeneradorCertificadosMedicoPage() {
-  const [tabActiva, setTabActiva] = useState<TabCertificados>("clinico");
-
-  // ========================================================
-  // ESTADO — PESTAÑA 1: CERTIFICADOS CLÍNICOS DE PACIENTES
-  // ========================================================
   const [cargandoClinico, setCargandoClinico] = useState(true);
   const [pacientes, setPacientes] = useState<PacienteResumen[]>([]);
   const [emisor, setEmisor] = useState<PerfilEmisor>({
@@ -125,6 +112,7 @@ export default function GeneradorCertificadosMedicoPage() {
             .from("tenant_users")
             .select("tenant_id")
             .eq("usuario_id", uid)
+            .limit(1)
             .maybeSingle(),
         ]);
 
@@ -311,599 +299,313 @@ export default function GeneradorCertificadosMedicoPage() {
     win.document.close();
   };
 
-  // ========================================================
-  // ESTADO — PESTAÑA 2: TALLERES Y CONGRESOS (ORIGINAL)
-  // ========================================================
-  const [eventoSeleccionado, setEventoSeleccionado] = useState("evt-1");
-  const [generando, setGenerando] = useState(false);
-  const [exito, setExito] = useState(false);
-
-  const eventosDictados = [
-    {
-      id: "evt-1",
-      titulo: "Simposio Práctico: Medicina Interna y Urgencias",
-      horas: 20,
-    },
-    {
-      id: "evt-2",
-      titulo: "Taller sobre Manejo de Hipertensión Arterial",
-      horas: 10,
-    },
-  ];
-
-  const [participantes, setParticipantes] = useState<Participante[]>([
-    {
-      id: "usr-1",
-      nombre: "Dra. Ana Torres",
-      correo: "ana.torres@email.com",
-      asistencia: 100,
-      aprobado: true,
-    },
-    {
-      id: "usr-2",
-      nombre: "Dr. Luis Paz",
-      correo: "lpaz@email.com",
-      asistencia: 80,
-      aprobado: true,
-    },
-    {
-      id: "usr-3",
-      nombre: "Carlos Ruiz (Estudiante)",
-      correo: "cruiz99@email.com",
-      asistencia: 40,
-      aprobado: false,
-    },
-  ]);
-
-  const toggleAprobacion = (id: string) => {
-    setParticipantes(
-      participantes.map((p) =>
-        p.id === id ? { ...p, aprobado: !p.aprobado } : p,
-      ),
-    );
-  };
-
-  const handleGenerarLote = (e: React.FormEvent) => {
-    e.preventDefault();
-    setGenerando(true);
-
-    setTimeout(() => {
-      setGenerando(false);
-      setExito(true);
-
-      setTimeout(() => setExito(false), 4000);
-    }, 2000);
-  };
-
-  const aprobadosCount = participantes.filter((p) => p.aprobado).length;
   const diasReposoNum = parseInt(diasReposo.trim(), 10);
 
   return (
     <div className="w-full max-w-6xl mx-auto p-6 md:p-10 animate-in fade-in duration-500 pb-20">
-      <div className="mb-8 border-b border-slate-200 pb-6">
-        <Link
-          href="/dashboard-medico"
-          className="inline-flex items-center gap-2 text-teal-600 font-bold text-sm hover:text-teal-800 transition-colors mb-4 bg-teal-50 px-3 py-1.5 rounded-lg border border-teal-100"
-        >
-          <span aria-hidden="true">&larr;</span> Volver a mi Dashboard
-        </Link>
-        <h1 className="text-3xl md:text-4xl font-black text-slate-900 mb-2 tracking-tight">
-          Emisión de Certificados Médicos
-        </h1>
-        <p className="text-slate-500 font-medium text-base md:text-lg">
-          Emite certificados clínicos con diagnóstico CIE-10 oficial para tus
-          pacientes o certificados de participación para tus talleres de salud.
-        </p>
-
-        {/* PESTAÑAS */}
-        <div className="flex flex-wrap gap-2 mt-6">
-          <button
-            type="button"
-            onClick={() => setTabActiva("clinico")}
-            className={`px-5 py-2.5 rounded-xl font-bold text-sm transition-all border ${
-              tabActiva === "clinico"
-                ? "bg-teal-600 text-white border-teal-600 shadow-sm"
-                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-            }`}
+      <div className="mb-8 border-b border-slate-200 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <Link
+            href="/dashboard-medico"
+            className="inline-flex items-center gap-2 text-teal-600 font-bold text-sm hover:text-teal-800 transition-colors mb-4 bg-teal-50 px-3 py-1.5 rounded-lg border border-teal-100"
           >
-            Certificados Clínicos (CIE-10)
-          </button>
-          <button
-            type="button"
-            onClick={() => setTabActiva("eventos")}
-            className={`px-5 py-2.5 rounded-xl font-bold text-sm transition-all border ${
-              tabActiva === "eventos"
-                ? "bg-teal-600 text-white border-teal-600 shadow-sm"
-                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-            }`}
-          >
-            Talleres y Congresos
-          </button>
+            <span aria-hidden="true">&larr;</span> Volver a mi Dashboard
+          </Link>
+          <h1 className="text-3xl md:text-4xl font-black text-slate-900 mb-2 tracking-tight">
+            Emisión de Certificados Médicos
+          </h1>
+          <p className="text-slate-500 font-medium text-base md:text-lg">
+            Emite certificados clínicos con diagnóstico CIE-10 oficial y
+            constancias de asistencia para tus pacientes.
+          </p>
         </div>
+
+        <Link
+          href="/dashboard-medico/talleres?tab=certificados"
+          className="text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-4 py-2.5 rounded-xl transition-colors shrink-0 w-fit"
+        >
+          Certificados de Congresos y Eventos →
+        </Link>
       </div>
 
-      {/* ======================================================== */}
-      {/* PESTAÑA 1: CERTIFICADOS CLÍNICOS DE PACIENTES (CIE-10)    */}
-      {/* ======================================================== */}
-      {tabActiva === "clinico" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <form
-            onSubmit={imprimirCertificadoClinico}
-            className="lg:col-span-7 bg-white rounded-3xl p-6 md:p-7 border border-slate-200 shadow-sm space-y-5"
-          >
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setTipoClinico("certificado_medico")}
-                className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold border transition-all ${
-                  tipoClinico === "certificado_medico"
-                    ? "bg-teal-50 border-teal-600 text-teal-800"
-                    : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                Certificado Médico / Reposo
-              </button>
-              <button
-                type="button"
-                onClick={() => setTipoClinico("asistencia")}
-                className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold border transition-all ${
-                  tipoClinico === "asistencia"
-                    ? "bg-teal-50 border-teal-600 text-teal-800"
-                    : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                Certificado de Asistencia
-              </button>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <form
+          onSubmit={imprimirCertificadoClinico}
+          className="lg:col-span-7 bg-white rounded-3xl p-6 md:p-7 border border-slate-200 shadow-sm space-y-5"
+        >
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setTipoClinico("certificado_medico")}
+              className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold border transition-all ${
+                tipoClinico === "certificado_medico"
+                  ? "bg-teal-50 border-teal-600 text-teal-800"
+                  : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              Certificado Médico / Reposo
+            </button>
+            <button
+              type="button"
+              onClick={() => setTipoClinico("asistencia")}
+              className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold border transition-all ${
+                tipoClinico === "asistencia"
+                  ? "bg-teal-50 border-teal-600 text-teal-800"
+                  : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              Certificado de Asistencia
+            </button>
+          </div>
 
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-2">
+              Paciente Registrado (Opcional)
+            </label>
+            <select
+              value={pacienteId}
+              onChange={(e) => manejarSeleccionPaciente(e.target.value)}
+              disabled={cargandoClinico}
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-bold text-sm"
+            >
+              <option value="">
+                {cargandoClinico
+                  ? "Cargando pacientes..."
+                  : "-- Seleccionar del directorio o llenar manualmente --"}
+              </option>
+              {pacientes.map((p) => {
+                const nombre =
+                  `${p.nombres || ""} ${p.apellidos || ""}`.trim() ||
+                  p.nombre_completo ||
+                  "Paciente";
+                return (
+                  <option key={p.id} value={p.id}>
+                    {nombre}
+                    {p.identificacion ? ` — ${p.identificacion}` : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">
-                Paciente Registrado (Opcional)
+                Nombre Completo del Paciente *
               </label>
-              <select
-                value={pacienteId}
-                onChange={(e) => manejarSeleccionPaciente(e.target.value)}
-                disabled={cargandoClinico}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-bold text-sm"
-              >
-                <option value="">
-                  {cargandoClinico
-                    ? "Cargando pacientes..."
-                    : "-- Seleccionar del directorio o llenar manualmente --"}
-                </option>
-                {pacientes.map((p) => {
-                  const nombre =
-                    `${p.nombres || ""} ${p.apellidos || ""}`.trim() ||
-                    p.nombre_completo ||
-                    "Paciente";
-                  return (
-                    <option key={p.id} value={p.id}>
-                      {nombre}
-                      {p.identificacion ? ` — ${p.identificacion}` : ""}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-2">
-                  Nombre Completo del Paciente *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={pacienteNombre}
-                  onChange={(e) => setPacienteNombre(e.target.value)}
-                  placeholder="Ej. Ana María Gómez"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-2">
-                  Cédula / Pasaporte
-                </label>
-                <input
-                  type="text"
-                  value={pacienteIdentificacion}
-                  onChange={(e) => setPacienteIdentificacion(e.target.value)}
-                  placeholder="Ej. 1002345678"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-2">
-                  Fecha de Emisión *
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={fechaEmision}
-                  onChange={(e) => setFechaEmision(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
-                />
-              </div>
-
-              {tipoClinico === "certificado_medico" ? (
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-2">
-                    Días de Reposo (0 si no aplica)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={90}
-                    value={diasReposo}
-                    onChange={(e) => setDiasReposo(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
-                  />
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-2">
-                    Hora de Atención
-                  </label>
-                  <input
-                    type="time"
-                    value={horaAtencion}
-                    onChange={(e) => setHoraAtencion(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
-                  />
-                </div>
-              )}
-            </div>
-
-            {tipoClinico === "certificado_medico" && (
-              <SelectorCIE10
-                label="Diagnóstico / Código CIE-10"
-                value={diagnosticoCie10}
-                onChange={setDiagnosticoCie10}
-                rol="medico"
-                placeholder="Ej. J00 - Rinofaringitis aguda [resfriado común]"
-                helperText="Busca en los 11,052 códigos oficiales de la OPS/OMS."
+              <input
+                type="text"
+                required
+                value={pacienteNombre}
+                onChange={(e) => setPacienteNombre(e.target.value)}
+                placeholder="Ej. Ana María Gómez"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
               />
-            )}
-
+            </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">
-                Observaciones Clínicas
+                Cédula / Pasaporte
+              </label>
+              <input
+                type="text"
+                value={pacienteIdentificacion}
+                onChange={(e) => setPacienteIdentificacion(e.target.value)}
+                placeholder="Ej. 1002345678"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">
+                Fecha de Emisión *
+              </label>
+              <input
+                type="date"
+                required
+                value={fechaEmision}
+                onChange={(e) => setFechaEmision(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
+              />
+            </div>
+
+            {tipoClinico === "certificado_medico" ? (
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-2">
+                  Días de Reposo (0 si no aplica)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  value={diasReposo}
+                  onChange={(e) => setDiasReposo(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-2">
+                  Hora de Atención
+                </label>
+                <input
+                  type="time"
+                  value={horaAtencion}
+                  onChange={(e) => setHoraAtencion(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 font-medium text-sm"
+                />
+              </div>
+            )}
+          </div>
+
+          {tipoClinico === "certificado_medico" && (
+            <SelectorCIE10
+              label="Diagnóstico / Código CIE-10"
+              value={diagnosticoCie10}
+              onChange={setDiagnosticoCie10}
+              rol="medico"
+              placeholder="Ej. J00 - Rinofaringitis aguda [resfriado común]"
+              helperText="Busca en los 11,052 códigos oficiales de la OPS/OMS."
+            />
+          )}
+
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-2">
+              Observaciones Clínicas
+            </label>
+            <textarea
+              rows={3}
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              placeholder="Detalle relevante de la valoración o atención realizada..."
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 text-sm resize-none"
+            />
+          </div>
+
+          {tipoClinico === "certificado_medico" && (
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">
+                Recomendaciones
               </label>
               <textarea
-                rows={3}
-                value={observaciones}
-                onChange={(e) => setObservaciones(e.target.value)}
-                placeholder="Detalle relevante de la valoración o atención realizada..."
+                rows={2}
+                value={recomendaciones}
+                onChange={(e) => setRecomendaciones(e.target.value)}
+                placeholder="Reposo relativo, hidratación, control en 72 horas..."
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 text-sm resize-none"
               />
             </div>
+          )}
 
-            {tipoClinico === "certificado_medico" && (
+          <button
+            type="submit"
+            className="w-full bg-teal-600 hover:bg-teal-700 text-white font-black py-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+          >
+            Imprimir / Guardar Certificado PDF
+          </button>
+        </form>
+
+        {/* VISTA PREVIA EN VIVO */}
+        <div className="lg:col-span-5">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm sticky top-6">
+            <div className="flex items-center justify-between border-b-2 border-teal-600 pb-4 mb-5">
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-2">
-                  Recomendaciones
-                </label>
-                <textarea
-                  rows={2}
-                  value={recomendaciones}
-                  onChange={(e) => setRecomendaciones(e.target.value)}
-                  placeholder="Reposo relativo, hidratación, control en 72 horas..."
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800 text-sm resize-none"
-                />
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full bg-teal-600 hover:bg-teal-700 text-white font-black py-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
-            >
-              Imprimir / Guardar Certificado PDF
-            </button>
-          </form>
-
-          {/* VISTA PREVIA EN VIVO */}
-          <div className="lg:col-span-5">
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm sticky top-6">
-              <div className="flex items-center justify-between border-b-2 border-teal-600 pb-4 mb-5">
-                <div>
-                  <h2 className="text-lg font-black text-teal-700 leading-tight">
-                    {emisor.nombre_comercial}
-                  </h2>
-                  <p className="text-xs font-bold text-slate-700 mt-0.5">
-                    {emisor.nombre_completo} • {emisor.especialidad}
-                  </p>
-                  {(emisor.registro_senescyt || emisor.codigo_msp) && (
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {[
-                        emisor.registro_senescyt
-                          ? `SENESCYT: ${emisor.registro_senescyt}`
-                          : "",
-                        emisor.codigo_msp ? `MSP: ${emisor.codigo_msp}` : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" | ")}
-                    </p>
-                  )}
-                </div>
-                <div className="text-right text-[11px] text-slate-500">
-                  <p className="font-bold">{fechaEmision}</p>
-                  <p>{codigoActual}</p>
-                </div>
-              </div>
-
-              <div className="text-center text-xs font-black tracking-wider text-slate-800 bg-slate-50 border border-slate-200 rounded-lg py-2 mb-4 uppercase">
-                {tipoClinico === "certificado_medico"
-                  ? "Certificado Médico"
-                  : "Certificado de Asistencia"}
-              </div>
-
-              <div className="text-xs text-slate-700 leading-relaxed space-y-3">
-                <p>
-                  Certifico que el/la paciente{" "}
-                  <strong className="text-slate-900">
-                    {pacienteNombre.trim() || "[Nombre del paciente]"}
-                  </strong>
-                  , con documento N.º{" "}
-                  <strong className="text-slate-900">
-                    {pacienteIdentificacion.trim() || "—"}
-                  </strong>
-                  ,{" "}
-                  {tipoClinico === "certificado_medico"
-                    ? `fue evaluado(a) en consulta médica el ${formatearFechaLarga(fechaEmision)}.`
-                    : `asistió a consulta médica el ${formatearFechaLarga(fechaEmision)} a las ${horaAtencion}.`}
+                <h2 className="text-lg font-black text-teal-700 leading-tight">
+                  {emisor.nombre_comercial}
+                </h2>
+                <p className="text-xs font-bold text-slate-700 mt-0.5">
+                  {emisor.nombre_completo} • {emisor.especialidad}
                 </p>
+                {(emisor.registro_senescyt || emisor.codigo_msp) && (
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {[
+                      emisor.registro_senescyt
+                        ? `SENESCYT: ${emisor.registro_senescyt}`
+                        : "",
+                      emisor.codigo_msp ? `MSP: ${emisor.codigo_msp}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" | ")}
+                  </p>
+                )}
+              </div>
+              <div className="text-right text-[11px] text-slate-500">
+                <p className="font-bold">{fechaEmision}</p>
+                <p>{codigoActual}</p>
+              </div>
+            </div>
 
-                {tipoClinico === "certificado_medico" &&
-                  diagnosticoCie10.trim() && (
-                    <div className="bg-teal-50/70 border-l-4 border-teal-600 p-3 rounded-r-lg">
-                      <p className="font-bold text-slate-900">
-                        Impresión Diagnóstica (CIE-10):
-                      </p>
-                      <p className="text-teal-900 font-semibold mt-0.5">
-                        {diagnosticoCie10}
-                      </p>
-                    </div>
-                  )}
+            <div className="text-center text-xs font-black tracking-wider text-slate-800 bg-slate-50 border border-slate-200 rounded-lg py-2 mb-4 uppercase">
+              {tipoClinico === "certificado_medico"
+                ? "Certificado Médico"
+                : "Certificado de Asistencia"}
+            </div>
 
-                {tipoClinico === "certificado_medico" &&
-                  !Number.isNaN(diasReposoNum) &&
-                  diasReposoNum > 0 && (
-                    <p>
-                      Se prescribe{" "}
-                      <strong>reposo médico por {diasReposoNum} día(s)</strong>{" "}
-                      a partir del {formatearFechaLarga(fechaEmision)}.
+            <div className="text-xs text-slate-700 leading-relaxed space-y-3">
+              <p>
+                Certifico que el/la paciente{" "}
+                <strong className="text-slate-900">
+                  {pacienteNombre.trim() || "[Nombre del paciente]"}
+                </strong>
+                , con documento N.º{" "}
+                <strong className="text-slate-900">
+                  {pacienteIdentificacion.trim() || "—"}
+                </strong>
+                ,{" "}
+                {tipoClinico === "certificado_medico"
+                  ? `fue evaluado(a) en consulta médica el ${formatearFechaLarga(fechaEmision)}.`
+                  : `asistió a consulta médica el ${formatearFechaLarga(fechaEmision)} a las ${horaAtencion}.`}
+              </p>
+
+              {tipoClinico === "certificado_medico" &&
+                diagnosticoCie10.trim() && (
+                  <div className="bg-teal-50/70 border-l-4 border-teal-600 p-3 rounded-r-lg">
+                    <p className="font-bold text-slate-900">
+                      Impresión Diagnóstica (CIE-10):
                     </p>
-                  )}
+                    <p className="text-teal-900 font-semibold mt-0.5">
+                      {diagnosticoCie10}
+                    </p>
+                  </div>
+                )}
 
-                {observaciones.trim() && (
-                  <p className="whitespace-pre-wrap">
-                    <strong>Observaciones:</strong> {observaciones}
+              {tipoClinico === "certificado_medico" &&
+                !Number.isNaN(diasReposoNum) &&
+                diasReposoNum > 0 && (
+                  <p>
+                    Se prescribe{" "}
+                    <strong>reposo médico por {diasReposoNum} día(s)</strong> a
+                    partir del {formatearFechaLarga(fechaEmision)}.
                   </p>
                 )}
 
-                {tipoClinico === "certificado_medico" &&
-                  recomendaciones.trim() && (
-                    <p className="whitespace-pre-wrap">
-                      <strong>Recomendaciones:</strong> {recomendaciones}
-                    </p>
-                  )}
-              </div>
+              {observaciones.trim() && (
+                <p className="whitespace-pre-wrap">
+                  <strong>Observaciones:</strong> {observaciones}
+                </p>
+              )}
 
-              <div className="mt-10 pt-4 text-center">
-                <div className="w-44 border-t border-slate-400 mx-auto mb-2" />
-                <p className="text-xs font-black text-slate-900">
-                  {emisor.nombre_completo}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {emisor.especialidad}
-                </p>
-              </div>
+              {tipoClinico === "certificado_medico" &&
+                recomendaciones.trim() && (
+                  <p className="whitespace-pre-wrap">
+                    <strong>Recomendaciones:</strong> {recomendaciones}
+                  </p>
+                )}
+            </div>
+
+            <div className="mt-10 pt-4 text-center">
+              <div className="w-44 border-t border-slate-400 mx-auto mb-2" />
+              <p className="text-xs font-black text-slate-900">
+                {emisor.nombre_completo}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {emisor.especialidad}
+              </p>
             </div>
           </div>
         </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* PESTAÑA 2: CERTIFICADOS DE TALLERES Y CONGRESOS           */}
-      {/* ======================================================== */}
-      {tabActiva === "eventos" && (
-        <>
-          {exito && (
-            <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 p-4 rounded-2xl mb-8 flex items-center gap-3 shadow-sm animate-in slide-in-from-top-4">
-              <div className="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center shrink-0">
-                <svg
-                  className="w-5 h-5 text-emerald-600"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2.5}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-              </div>
-              <div>
-                <p className="font-bold">¡Lote Generado con Éxito!</p>
-                <p className="text-sm">
-                  Se han emitido {aprobadosCount} certificados y se notificó a
-                  los participantes por correo.
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1 space-y-6">
-              <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
-                <h2 className="font-black text-slate-900 mb-4 flex items-center gap-2">
-                  <svg
-                    className="w-5 h-5 text-teal-500"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                  </svg>
-                  Seleccionar Evento
-                </h2>
-                <select
-                  value={eventoSeleccionado}
-                  onChange={(e) => setEventoSeleccionado(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-700 font-bold text-sm"
-                >
-                  {eventosDictados.map((evt) => (
-                    <option key={evt.id} value={evt.id}>
-                      {evt.titulo}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="bg-slate-900 rounded-3xl p-6 shadow-xl text-white">
-                <h3 className="font-black text-lg mb-1">Aval Médico (Firma)</h3>
-                <p className="text-slate-400 text-sm mb-6">
-                  El sistema aplicará tu firma registrada en el perfil
-                  profesional (SENESCYT).
-                </p>
-
-                <div className="aspect-[1.414/1] bg-linear-to-br from-teal-900 to-slate-900 rounded-xl p-2 border border-white/20 mb-4 relative overflow-hidden">
-                  <div className="absolute inset-0 flex items-center justify-center opacity-10">
-                    <div className="w-24 h-24 border-8 border-white rounded-full"></div>
-                  </div>
-                  <div className="w-full h-full border border-white/30 rounded-lg p-3 flex flex-col items-center justify-center text-center">
-                    <div className="w-6 h-6 bg-white/20 rounded-full flex items-center justify-center text-[10px] mb-2 font-serif">
-                      ⚕
-                    </div>
-                    <div className="w-3/4 h-2 bg-white/20 rounded-full mb-2"></div>
-                    <div className="w-1/2 h-1 bg-white/10 rounded-full"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-2">
-              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-full">
-                <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-                  <div>
-                    <h2 className="font-black text-slate-900">
-                      Auditoría de Asistentes
-                    </h2>
-                    <p className="text-slate-500 text-sm font-medium mt-1">
-                      Marca a quienes cumplieron las horas del taller.
-                    </p>
-                  </div>
-                  <span className="bg-teal-100 text-teal-700 font-black px-3 py-1.5 rounded-lg text-sm">
-                    {aprobadosCount} Aprobados
-                  </span>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-white border-b border-slate-100">
-                        <th className="py-4 px-6 text-xs font-black text-slate-400 uppercase tracking-wider">
-                          Participante
-                        </th>
-                        <th className="py-4 px-6 text-xs font-black text-slate-400 uppercase tracking-wider">
-                          % Asistencia
-                        </th>
-                        <th className="py-4 px-6 text-xs font-black text-slate-400 uppercase tracking-wider text-right">
-                          Emitir Certificado
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {participantes.map((part) => (
-                        <tr
-                          key={part.id}
-                          className={`transition-colors ${part.aprobado ? "bg-teal-50/30" : "hover:bg-slate-50"}`}
-                        >
-                          <td className="py-4 px-6">
-                            <p className="font-bold text-slate-900">
-                              {part.nombre}
-                            </p>
-                            <p className="text-xs font-medium text-slate-500">
-                              {part.correo}
-                            </p>
-                          </td>
-                          <td className="py-4 px-6">
-                            <div className="flex items-center gap-3">
-                              <div className="w-full max-w-100px h-2 bg-slate-100 rounded-full overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full ${part.asistencia >= 80 ? "bg-emerald-500" : "bg-rose-500"}`}
-                                  style={{ width: `${part.asistencia}%` }}
-                                ></div>
-                              </div>
-                              <span
-                                className={`text-xs font-bold ${part.asistencia >= 80 ? "text-emerald-600" : "text-rose-600"}`}
-                              >
-                                {part.asistencia}%
-                              </span>
-                            </div>
-                          </td>
-                          <td className="py-4 px-6 text-right">
-                            <button
-                              onClick={() => toggleAprobacion(part.id)}
-                              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${part.aprobado ? "bg-teal-600" : "bg-slate-200"}`}
-                            >
-                              <span
-                                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${part.aprobado ? "translate-x-6" : "translate-x-1"}`}
-                              />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="p-6 mt-auto bg-slate-50 border-t border-slate-100">
-                  <button
-                    onClick={handleGenerarLote}
-                    disabled={generando || aprobadosCount === 0}
-                    className="w-full bg-slate-900 hover:bg-teal-600 text-white font-black py-4 rounded-xl transition-all shadow-md flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {generando ? (
-                      <>
-                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                        Procesando Firmas y PDFs...
-                      </>
-                    ) : (
-                      <>
-                        <svg
-                          className="w-5 h-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2.5}
-                            d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.965 11.965 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-                          />
-                        </svg>
-                        Emitir {aprobadosCount} Certificado(s)
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
+      </div>
     </div>
   );
 }

@@ -170,10 +170,13 @@ export async function POST(req: Request) {
     if (pacienteRes.data) {
       const { error: errPago } = await supabase.from("pagos").insert({
         usuario_id: pacienteRes.data.id,
+        medico_id: esMedico ? medico_id : null,
+        psicologo_id: esMedico ? null : psicologo_id,
         referencia_unica: referenciaUnica,
         entidad_tipo: "cita",
         entidad_id: cita.id,
         monto: precio,
+        monto_esperado: precio,
         estado: "pending",
         metodo_pago: "bank_transfer",
       });

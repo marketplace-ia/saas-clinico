@@ -4,112 +4,196 @@ import { useState, useEffect } from "react";
 import { supabase } from "../../../../lib/supabase";
 import { useRouter } from "next/navigation";
 
-interface Doctor {
-  psicologo_id: string;
+type TipoEspecialista = "medico" | "psicologo";
+
+interface Especialista {
+  clave: string; // "medico:<uuid>" | "psicologo:<uuid>"
+  id: string;
+  tipo: TipoEspecialista;
   nombres: string;
   apellidos: string;
   especialidad: string;
-  precio_consulta?: number; // Opcional, por si lo agregas después
+  precio_consulta: number;
 }
+
+const obtenerFechaHoyEcuador = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Guayaquil",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
 export default function AgendarCitaPage() {
   const router = useRouter();
 
   const [paso, setPaso] = useState(1);
   const [cargando, setCargando] = useState(false);
+  const [cargandoLista, setCargandoLista] = useState(true);
   const [mensaje, setMensaje] = useState({ tipo: "", texto: "" });
   const [pacienteInfo, setPacienteInfo] = useState({
     id: "",
     email: "",
     nombre: "Paciente Web",
+    telefono: "",
   });
 
   const [horasOcupadas, setHorasOcupadas] = useState<string[]>([]);
-  const [doctoresDisponibles, setDoctoresDisponibles] = useState<Doctor[]>([]);
+  const [especialistas, setEspecialistas] = useState<Especialista[]>([]);
 
   const [cita, setCita] = useState({
-    psicologo_id: "",
+    especialistaClave: "",
     fecha: "",
     hora: "",
     motivo: "",
   });
 
   useEffect(() => {
+    let cancelado = false;
+
     const cargarDatosIniciales = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
 
-      if (user) {
-        setPacienteInfo({
-          id: user.id,
-          email: user.email || "",
-          nombre: user.email
-            ? user.email.split("@")[0].toUpperCase()
-            : "Paciente",
-        });
-      }
+        if (cancelado) return;
 
-      // 🟢 CORRECCIÓN: Buscamos nombres, apellidos y especialidad reales
-      const { data: perfiles, error } = await supabase
-        .from("perfil_psicologo")
-        .select("psicologo_id, nombres, apellidos, especialidad")
-        .eq("estado_verificacion", "aprobado"); // Solo mostramos psicólogos verificados
+        if (user?.email) {
+          const { data: rolUser } = await supabase
+            .from("roles_usuarios")
+            .select("nombre, telefono")
+            .eq("correo", user.email)
+            .maybeSingle();
 
-      if (perfiles && !error) {
-        setDoctoresDisponibles(perfiles);
-      } else {
-        console.error("Error al cargar psicólogos:", error);
+          if (!cancelado) {
+            setPacienteInfo({
+              id: user.id,
+              email: user.email,
+              nombre:
+                rolUser?.nombre?.trim() ||
+                user.email.split("@")[0].toUpperCase(),
+              telefono: rolUser?.telefono || "",
+            });
+          }
+        }
+
+        const [resMedicos, resPsicologos] = await Promise.all([
+          supabase
+            .from("perfil_medico")
+            .select(
+              "medico_id, nombres, apellidos, especialidad, precio_consulta",
+            )
+            .eq("estado_verificacion", "aprobado")
+            .order("nombres", { ascending: true }),
+          supabase
+            .from("perfil_psicologo")
+            .select(
+              "psicologo_id, nombres, apellidos, especialidad, precio_consulta",
+            )
+            .eq("estado_verificacion", "aprobado")
+            .order("nombres", { ascending: true }),
+        ]);
+
+        if (cancelado) return;
+
+        const medicosMapeados: Especialista[] = (resMedicos.data || []).map(
+          (m) => ({
+            clave: `medico:${m.medico_id}`,
+            id: m.medico_id,
+            tipo: "medico",
+            nombres: m.nombres || "",
+            apellidos: m.apellidos || "",
+            especialidad: m.especialidad || "Medicina General",
+            precio_consulta: Number(m.precio_consulta || 40),
+          }),
+        );
+
+        const psicologosMapeados: Especialista[] = (
+          resPsicologos.data || []
+        ).map((p) => ({
+          clave: `psicologo:${p.psicologo_id}`,
+          id: p.psicologo_id,
+          tipo: "psicologo",
+          nombres: p.nombres || "",
+          apellidos: p.apellidos || "",
+          especialidad: p.especialidad || "Psicología General",
+          precio_consulta: Number(p.precio_consulta || 50),
+        }));
+
+        setEspecialistas([...medicosMapeados, ...psicologosMapeados]);
+      } catch (err) {
+        console.error("Error cargando especialistas:", err);
+      } finally {
+        if (!cancelado) setCargandoLista(false);
       }
     };
 
-    cargarDatosIniciales();
+    void cargarDatosIniciales();
+
+    return () => {
+      cancelado = true;
+    };
   }, []);
+
+  const especialistaSeleccionado =
+    especialistas.find((e) => e.clave === cita.especialistaClave) || null;
 
   const convertirHoraAFormatoDB = (hora12h: string) => {
     const [time, modifier] = hora12h.split(" ");
     const [initialHours, minutes] = time.split(":");
     let hours = initialHours;
     if (hours === "12") hours = "00";
-    if (modifier === "PM" && hours !== "12")
+    if (modifier === "PM" && hours !== "12") {
       hours = (parseInt(hours, 10) + 12).toString();
+    }
     return `${hours.padStart(2, "0")}:${minutes}:00`;
   };
 
   useEffect(() => {
+    if (!cita.fecha || !especialistaSeleccionado) return;
+    let cancelado = false;
+
     const buscarHorasOcupadas = async () => {
-      if (!cita.fecha || !cita.psicologo_id) {
-        setHorasOcupadas([]);
-        return;
-      }
+      const columna =
+        especialistaSeleccionado.tipo === "medico"
+          ? "medico_id"
+          : "psicologo_id";
 
       const { data, error } = await supabase
         .from("citas")
         .select("hora_inicio")
         .eq("fecha", cita.fecha)
-        .eq("psicologo_id", cita.psicologo_id)
+        .eq(columna, especialistaSeleccionado.id)
         .neq("estado", "cancelled")
         .neq("estado", "Cancelada")
         .neq("estado", "rejected")
         .neq("estado", "rechazado");
 
+      if (cancelado) return;
+
       if (data && !error) {
         const horasTomadas = data.map((c) => {
-          const [horaStr, minutoStr] = c.hora_inicio.split(":");
-          const h = parseInt(horaStr);
+          const [horaStr, minutoStr] = String(c.hora_inicio).split(":");
+          const h = parseInt(horaStr, 10);
           const ampm = h >= 12 ? "PM" : "AM";
           const h12 = h % 12 || 12;
           return `${h12.toString().padStart(2, "0")}:${minutoStr} ${ampm}`;
         });
 
         setHorasOcupadas(horasTomadas);
-        if (horasTomadas.includes(cita.hora))
-          setCita((prev) => ({ ...prev, hora: "" }));
+        setCita((prev) =>
+          horasTomadas.includes(prev.hora) ? { ...prev, hora: "" } : prev,
+        );
       }
     };
 
-    buscarHorasOcupadas();
-  }, [cita.fecha, cita.psicologo_id, cita.hora]);
+    void buscarHorasOcupadas();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [cita.fecha, especialistaSeleccionado]);
 
   const horasDisponibles = [
     "09:00 AM",
@@ -126,22 +210,41 @@ export default function AgendarCitaPage() {
 
   const handleConfirmarCita = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!especialistaSeleccionado) return;
+
     setCargando(true);
     setMensaje({ tipo: "", texto: "" });
 
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       const horaInicioDB = convertirHoraAFormatoDB(cita.hora);
+
+      const payload: Record<string, string> = {
+        paciente_correo: pacienteInfo.email,
+        paciente_nombre: pacienteInfo.nombre,
+        paciente_telefono: pacienteInfo.telefono,
+        fecha: cita.fecha,
+        hora_inicio: horaInicioDB,
+      };
+
+      if (especialistaSeleccionado.tipo === "medico") {
+        payload.medico_id = especialistaSeleccionado.id;
+      } else {
+        payload.psicologo_id = especialistaSeleccionado.id;
+      }
 
       const res = await fetch("/api/citas/agendar", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          psicologo_id: cita.psicologo_id,
-          paciente_correo: pacienteInfo.email,
-          paciente_nombre: pacienteInfo.nombre,
-          fecha: cita.fecha,
-          hora_inicio: horaInicioDB,
-        }),
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token
+            ? { Authorization: `Bearer ${session.access_token}` }
+            : {}),
+        },
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
@@ -150,7 +253,7 @@ export default function AgendarCitaPage() {
 
       setMensaje({
         tipo: "exito",
-        texto: "¡Cita reservada y factura generada exitosamente!",
+        texto: "¡Cita reservada y comprobante pendiente generado exitosamente!",
       });
 
       setTimeout(() => {
@@ -166,9 +269,10 @@ export default function AgendarCitaPage() {
     }
   };
 
-  const doctorSeleccionado = doctoresDisponibles.find(
-    (d) => d.psicologo_id === cita.psicologo_id,
-  );
+  const medicosLista = especialistas.filter((e) => e.tipo === "medico");
+  const psicologosLista = especialistas.filter((e) => e.tipo === "psicologo");
+  const horasOcupadasActivas =
+    cita.fecha && especialistaSeleccionado ? horasOcupadas : [];
 
   return (
     <div className="p-6 md:p-10 w-full font-sans animate-in fade-in duration-500 max-w-4xl mx-auto">
@@ -225,19 +329,41 @@ export default function AgendarCitaPage() {
                 Especialista
               </label>
               <select
-                value={cita.psicologo_id}
+                value={cita.especialistaClave}
+                disabled={cargandoLista}
                 onChange={(e) =>
-                  setCita({ ...cita, psicologo_id: e.target.value })
+                  setCita({
+                    ...cita,
+                    especialistaClave: e.target.value,
+                    hora: "",
+                  })
                 }
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700"
               >
-                <option value="">Selecciona un especialista</option>
-                {doctoresDisponibles.map((doc) => (
-                  <option key={doc.psicologo_id} value={doc.psicologo_id}>
-                    Ps. {doc.nombres} {doc.apellidos} -{" "}
-                    {doc.especialidad || "Psicología General"}
-                  </option>
-                ))}
+                <option value="">
+                  {cargandoLista
+                    ? "Cargando especialistas..."
+                    : "Selecciona un especialista"}
+                </option>
+                {medicosLista.length > 0 && (
+                  <optgroup label="Médicos">
+                    {medicosLista.map((doc) => (
+                      <option key={doc.clave} value={doc.clave}>
+                        Dr./Dra. {doc.nombres} {doc.apellidos} -{" "}
+                        {doc.especialidad}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {psicologosLista.length > 0 && (
+                  <optgroup label="Psicólogos">
+                    {psicologosLista.map((doc) => (
+                      <option key={doc.clave} value={doc.clave}>
+                        Ps. {doc.nombres} {doc.apellidos} - {doc.especialidad}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
             <div>
@@ -247,14 +373,16 @@ export default function AgendarCitaPage() {
               <textarea
                 value={cita.motivo}
                 onChange={(e) => setCita({ ...cita, motivo: e.target.value })}
-                placeholder="Ej: Siento mucha ansiedad..."
+                placeholder="Ej: Control médico general, malestar o ansiedad..."
                 rows={3}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700 resize-none"
               ></textarea>
             </div>
             <button
               onClick={() => setPaso(2)}
-              disabled={cita.motivo.length < 5 || !cita.psicologo_id}
+              disabled={
+                cita.motivo.trim().length < 5 || !cita.especialistaClave
+              }
               className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold py-4 rounded-xl transition shadow-md"
             >
               Continuar a Fecha y Hora
@@ -284,8 +412,10 @@ export default function AgendarCitaPage() {
               <input
                 type="date"
                 value={cita.fecha}
-                onChange={(e) => setCita({ ...cita, fecha: e.target.value })}
-                min={new Date().toISOString().split("T")[0]}
+                onChange={(e) =>
+                  setCita({ ...cita, fecha: e.target.value, hora: "" })
+                }
+                min={obtenerFechaHoyEcuador()}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-4 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700"
               />
             </div>
@@ -295,10 +425,11 @@ export default function AgendarCitaPage() {
               </label>
               <div className="grid grid-cols-2 gap-3">
                 {horasDisponibles.map((hora) => {
-                  const estaOcupada = horasOcupadas.includes(hora);
+                  const estaOcupada = horasOcupadasActivas.includes(hora);
                   return (
                     <button
                       key={hora}
+                      type="button"
                       onClick={() => setCita({ ...cita, hora })}
                       disabled={estaOcupada}
                       className={`py-3 px-2 rounded-xl font-bold text-sm transition-all border flex flex-col items-center justify-center ${estaOcupada ? "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-70" : cita.hora === hora ? "bg-indigo-600 border-indigo-600 text-white shadow-md transform scale-105" : "bg-white border-slate-200 text-slate-600 hover:border-indigo-300 hover:bg-indigo-50"}`}
@@ -340,8 +471,8 @@ export default function AgendarCitaPage() {
             <div className="flex justify-between items-center border-b border-white/10 pb-4">
               <span className="text-slate-400 font-medium">Especialista</span>
               <span className="font-bold text-right pl-4">
-                {doctorSeleccionado
-                  ? `Ps. ${doctorSeleccionado.nombres} ${doctorSeleccionado.apellidos}`
+                {especialistaSeleccionado
+                  ? `${especialistaSeleccionado.tipo === "medico" ? "Dr./Dra." : "Ps."} ${especialistaSeleccionado.nombres} ${especialistaSeleccionado.apellidos}`
                   : "No especificado"}
               </span>
             </div>
@@ -353,10 +484,10 @@ export default function AgendarCitaPage() {
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-400 font-medium">
-                Costo de Sesión
+                Costo de Consulta
               </span>
               <span className="font-black text-xl text-emerald-400">
-                ${(doctorSeleccionado?.precio_consulta || 50).toFixed(2)}
+                ${(especialistaSeleccionado?.precio_consulta || 50).toFixed(2)}
               </span>
             </div>
           </div>
