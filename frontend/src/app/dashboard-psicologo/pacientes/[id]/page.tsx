@@ -4,16 +4,17 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../../../../../lib/supabase";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { CampoDinamico } from "../../constructor-historias/page"; // Reutilizamos los tipos
+import { CampoDinamico } from "../../constructor-historias/page";
 
 interface Paciente {
   id: string;
-  nombres: string;
-  apellidos: string;
-  email: string;
-  telefono: string;
-  fecha_nacimiento: string;
-  identificacion?: string;
+  nombre_completo?: string | null;
+  nombres?: string | null;
+  apellidos?: string | null;
+  email?: string | null;
+  telefono?: string | null;
+  fecha_nacimiento?: string | null;
+  identificacion?: string | null;
 }
 
 interface NotaEvolucion {
@@ -31,19 +32,54 @@ interface DocumentoClinico {
   creado_el: string;
 }
 
+const obtenerFechaHoraEcuador = () => {
+  const ahora = new Date();
+  const fecha = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Guayaquil",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(ahora);
+
+  const hora = new Intl.DateTimeFormat("es-EC", {
+    timeZone: "America/Guayaquil",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(ahora);
+
+  return { fecha, hora };
+};
+
+const obtenerNombreYIniciales = (p: Paciente) => {
+  const nombre =
+    `${p.nombres || ""} ${p.apellidos || ""}`.trim() ||
+    (p.nombre_completo || "").trim() ||
+    "Paciente";
+  const partes = nombre.split(/\s+/).filter(Boolean);
+  const iniciales =
+    partes.length >= 2
+      ? `${partes[0].charAt(0)}${partes[1].charAt(0)}`
+      : nombre.slice(0, 2);
+  return { nombre, iniciales: iniciales.toUpperCase() };
+};
+
 export default function FichaPacientePage() {
   const params = useParams();
-  const pacienteId = params.id as string;
+  const rawId = params?.id;
+  const pacienteId = Array.isArray(rawId) ? rawId[0] : (rawId ?? "");
 
   const [paciente, setPaciente] = useState<Paciente | null>(null);
-  const [historiaBase, setHistoriaBase] = useState<{ id: string } | null>(null);
+  const [historiaBaseId, setHistoriaBaseId] = useState<string | null>(null);
 
   const [cargando, setCargando] = useState(true);
   const [errorUI, setErrorUI] = useState<string | null>(null);
-  const [pestanaActiva, setPestanaActiva] = useState("evolucion");
+  const [pestanaActiva, setPestanaActiva] = useState<
+    "evolucion" | "historia" | "documentos"
+  >("evolucion");
 
   const [notas, setNotas] = useState<NotaEvolucion[]>([]);
-  const [cargandoNotas, setCargandoNotas] = useState(false);
+  const [notasCargadas, setNotasCargadas] = useState(false);
   const [modalNotaAbierto, setModalNotaAbierto] = useState(false);
   const [guardandoNota, setGuardandoNota] = useState(false);
 
@@ -57,16 +93,14 @@ export default function FichaPacientePage() {
   });
 
   const [documentos, setDocumentos] = useState<DocumentoClinico[]>([]);
-  const [cargandoDocs, setCargandoDocs] = useState(false);
+  const [docsCargados, setDocsCargados] = useState(false);
   const [subiendoDoc, setSubiendoDoc] = useState(false);
   const [visorDoc, setVisorDoc] = useState<{
     url: string;
     tipo: string;
   } | null>(null);
 
-  // ==========================================
-  // 🟢 ESTADOS DEL MOTOR DINÁMICO
-  // ==========================================
+  // Estados del motor dinámico
   const [plantillaDinamica, setPlantillaDinamica] = useState<{
     id: string;
     titulo: string;
@@ -81,164 +115,209 @@ export default function FichaPacientePage() {
   const [editandoHistoria, setEditandoHistoria] = useState(false);
   const [guardandoHistoria, setGuardandoHistoria] = useState(false);
 
+  // 1. Cargar datos principales del paciente una sola vez por pacienteId
   useEffect(() => {
-    const inicializarFecha = async () => {
-      setNuevaNota((prev) => ({
-        ...prev,
-        fecha: new Date().toISOString().split("T")[0],
-        hora: new Date().toLocaleTimeString("es-ES", {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      }));
-    };
-    inicializarFecha();
-  }, []);
-
-  const cargarDatosPrincipales = useCallback(async () => {
     if (!pacienteId) return;
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Sesión clínica no detectada.");
+    let cancelado = false;
 
-      const { data: dataPaciente, error: errPaciente } = await supabase
-        .from("pacientes")
-        .select("*")
-        .eq("id", pacienteId)
-        .single();
+    const cargarDatosPrincipales = async () => {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (cancelado) return;
+        if (!user) throw new Error("Sesión clínica no detectada.");
 
-      if (errPaciente) throw new Error("Paciente no encontrado o sin acceso.");
-      setPaciente(dataPaciente);
-
-      // Cargar Historia Clínica Base (Para Notas SOAP)
-      const resHistoria = await supabase
-        .from("historias_clinicas")
-        .select("id")
-        .eq("paciente_id", pacienteId)
-        .maybeSingle();
-      let hBase = resHistoria.data;
-      if (!hBase && !resHistoria.error) {
-        const { data: tu } = await supabase
-          .from("tenant_users")
-          .select("tenant_id")
-          .eq("usuario_id", user.id)
-          .maybeSingle();
-        const { data: nuevaHist } = await supabase
-          .from("historias_clinicas")
-          .insert({
-            tenant_id: tu?.tenant_id || null,
-            paciente_id: pacienteId,
-            psicologo_id: user.id,
-          })
-          .select("id")
+        const { data: dataPaciente, error: errPaciente } = await supabase
+          .from("pacientes")
+          .select("*")
+          .eq("id", pacienteId)
           .single();
-        hBase = nuevaHist;
+
+        if (cancelado) return;
+        if (errPaciente || !dataPaciente) {
+          throw new Error("Paciente no encontrado o sin acceso.");
+        }
+        setPaciente(dataPaciente as Paciente);
+
+        // Cargar o inicializar Historia Clínica Base (Para Notas SOAP)
+        const resHistoria = await supabase
+          .from("historias_clinicas")
+          .select("id")
+          .eq("paciente_id", pacienteId)
+          .limit(1)
+          .maybeSingle();
+
+        if (cancelado) return;
+
+        let hBaseId: string | null = resHistoria.data?.id ?? null;
+
+        if (!hBaseId && !resHistoria.error) {
+          const { data: tu } = await supabase
+            .from("tenant_users")
+            .select("tenant_id")
+            .eq("usuario_id", user.id)
+            .limit(1)
+            .maybeSingle();
+
+          if (cancelado) return;
+
+          const { data: nuevaHist } = await supabase
+            .from("historias_clinicas")
+            .insert({
+              tenant_id: tu?.tenant_id || null,
+              paciente_id: pacienteId,
+              psicologo_id: user.id,
+            })
+            .select("id")
+            .single();
+
+          if (cancelado) return;
+          hBaseId = nuevaHist?.id ?? null;
+        }
+
+        setHistoriaBaseId(hBaseId);
+        if (!hBaseId) setNotasCargadas(true);
+
+        // Cargar motor dinámico
+        const { data: plantilla } = await supabase
+          .from("plantillas_historias")
+          .select("*")
+          .eq("creador_id", user.id)
+          .eq("rol", "psicologo")
+          .limit(1)
+          .maybeSingle();
+
+        if (cancelado) return;
+
+        if (plantilla) {
+          setPlantillaDinamica({
+            id: plantilla.id,
+            titulo: plantilla.titulo,
+            campos: Array.isArray(plantilla.campos_json)
+              ? plantilla.campos_json
+              : [],
+          });
+
+          const { data: historiaLlena } = await supabase
+            .from("historias_dinamicas_pacientes")
+            .select("*")
+            .eq("paciente_id", pacienteId)
+            .eq("plantilla_id", plantilla.id)
+            .limit(1)
+            .maybeSingle();
+
+          if (cancelado) return;
+
+          if (historiaLlena) {
+            setIdHistoriaDinamica(historiaLlena.id);
+            setRespuestasDinamicas(historiaLlena.respuestas_json || {});
+          }
+        }
+      } catch (error: unknown) {
+        if (!cancelado) {
+          setErrorUI(error instanceof Error ? error.message : "Error interno");
+        }
+      } finally {
+        if (!cancelado) setCargando(false);
       }
-      setHistoriaBase(hBase);
+    };
 
-      // ==========================================
-      // 🟢 CARGAR MOTOR DINÁMICO
-      // ==========================================
-      // 1. Buscamos si el psicólogo diseñó una plantilla
-      const { data: plantilla } = await supabase
-        .from("plantillas_historias")
-        .select("*")
-        .eq("creador_id", user.id)
-        .eq("rol", "psicologo")
-        .maybeSingle();
+    void cargarDatosPrincipales();
 
-      if (plantilla) {
-        setPlantillaDinamica({
-          id: plantilla.id,
-          titulo: plantilla.titulo,
-          campos: Array.isArray(plantilla.campos_json)
-            ? plantilla.campos_json
-            : [],
-        });
+    return () => {
+      cancelado = true;
+    };
+  }, [pacienteId]);
 
-        // 2. Buscamos si el paciente ya tiene esta historia llena
-        const { data: historiaLlena } = await supabase
-          .from("historias_dinamicas_pacientes")
+  const cargarNotas = useCallback(
+    async (idHistoria: string, estaCancelado?: () => boolean) => {
+      try {
+        const { data, error } = await supabase
+          .from("hcu_evoluciones")
+          .select("*")
+          .eq("historia_clinica_id", idHistoria)
+          .order("creado_en", { ascending: false });
+
+        if (estaCancelado?.()) return;
+        if (error) throw error;
+
+        const notasFormateadas: NotaEvolucion[] = (data || []).map((d) => ({
+          id: d.id,
+          creado_el: d.creado_en || d.fecha,
+          contenido:
+            `${d.motivo_sesion || ""}\n\n${d.respuesta_paciente || ""}\n\n${d.intervencion_tecnicas || ""}`.trim(),
+        }));
+        setNotas(notasFormateadas);
+      } catch (error) {
+        console.error("Error notas:", error);
+      } finally {
+        if (!estaCancelado?.()) setNotasCargadas(true);
+      }
+    },
+    [],
+  );
+
+  const cargarDocumentos = useCallback(
+    async (estaCancelado?: () => boolean) => {
+      if (!pacienteId) return;
+      try {
+        const { data, error } = await supabase
+          .from("documentos_clinicos")
           .select("*")
           .eq("paciente_id", pacienteId)
-          .eq("plantilla_id", plantilla.id)
-          .maybeSingle();
+          .order("creado_el", { ascending: false });
 
-        if (historiaLlena) {
-          setIdHistoriaDinamica(historiaLlena.id);
-          setRespuestasDinamicas(historiaLlena.respuestas_json || {});
-        }
+        if (estaCancelado?.()) return;
+        if (error) throw error;
+        setDocumentos((data as DocumentoClinico[]) || []);
+      } catch (error) {
+        console.error("Error al cargar documentos:", error);
+      } finally {
+        if (!estaCancelado?.()) setDocsCargados(true);
       }
-    } catch (error: unknown) {
-      setErrorUI(error instanceof Error ? error.message : "Error interno");
-    } finally {
-      setCargando(false);
-    }
-  }, [pacienteId]);
+    },
+    [pacienteId],
+  );
 
-  const cargarNotas = useCallback(async () => {
-    if (!historiaBase) return;
-    setCargandoNotas(true);
-    try {
-      const { data, error } = await supabase
-        .from("hcu_evoluciones")
-        .select("*")
-        .eq("historia_clinica_id", historiaBase.id)
-        .order("creado_en", { ascending: false });
-      if (error) throw error;
-
-      const notasFormateadas = (data || []).map((d) => ({
-        id: d.id,
-        creado_el: d.creado_en || d.fecha,
-        contenido:
-          `${d.motivo_sesion || ""}\n\n${d.respuesta_paciente || ""}\n\n${d.intervencion_tecnicas || ""}`.trim(),
-      }));
-      setNotas(notasFormateadas);
-    } catch (error) {
-      console.error("Error notas:", error);
-    } finally {
-      setCargandoNotas(false);
-    }
-  }, [historiaBase]);
-
-  const cargarDocumentos = useCallback(async () => {
-    if (!pacienteId) return;
-    setCargandoDocs(true);
-    try {
-      const { data, error } = await supabase
-        .from("documentos_clinicos")
-        .select("*")
-        .eq("paciente_id", pacienteId)
-        .order("creado_el", { ascending: false });
-      if (error) throw error;
-      setDocumentos(data || []);
-    } catch (error) {
-      console.error("Error al cargar documentos:", error);
-    } finally {
-      setCargandoDocs(false);
-    }
-  }, [pacienteId]);
-
+  // 2. Cargar notas SOAP únicamente cuando historiaBaseId esté listo y la pestaña esté activa
   useEffect(() => {
-    const ejecutarCargas = async () => {
-      await cargarDatosPrincipales();
-      if (pestanaActiva === "evolucion" && historiaBase) await cargarNotas();
-      if (pestanaActiva === "documentos") await cargarDocumentos();
-    };
-    ejecutarCargas();
-  }, [
-    pestanaActiva,
-    historiaBase,
-    cargarDatosPrincipales,
-    cargarNotas,
-    cargarDocumentos,
-  ]);
+    if (pestanaActiva !== "evolucion" || !historiaBaseId) return;
+    let cancelado = false;
 
-  // ==========================================
-  // 🟢 GUARDAR HISTORIA DINÁMICA
-  // ==========================================
+    const ejecutar = async () => {
+      await cargarNotas(historiaBaseId, () => cancelado);
+    };
+
+    void ejecutar();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [pestanaActiva, historiaBaseId, cargarNotas]);
+
+  // 3. Cargar documentos únicamente al abrir la pestaña de documentos
+  useEffect(() => {
+    if (pestanaActiva !== "documentos" || !pacienteId) return;
+    let cancelado = false;
+
+    const ejecutar = async () => {
+      await cargarDocumentos(() => cancelado);
+    };
+
+    void ejecutar();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [pestanaActiva, pacienteId, cargarDocumentos]);
+
+  const abrirModalNota = () => {
+    const { fecha, hora } = obtenerFechaHoraEcuador();
+    setNuevaNota((prev) => ({ ...prev, fecha, hora }));
+    setModalNotaAbierto(true);
+  };
+
   const guardarHistoriaDinamica = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!plantillaDinamica) return;
@@ -249,33 +328,40 @@ export default function FichaPacientePage() {
         data: { session },
       } = await supabase.auth.getSession();
 
+      if (!session?.user?.id) throw new Error("Sesión expirada.");
+
       if (idHistoriaDinamica) {
-        // Actualizar
-        await supabase
+        const { error } = await supabase
           .from("historias_dinamicas_pacientes")
           .update({ respuestas_json: respuestasDinamicas })
           .eq("id", idHistoriaDinamica);
+
+        if (error) throw error;
       } else {
-        // Insertar
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("historias_dinamicas_pacientes")
           .insert({
             plantilla_id: plantillaDinamica.id,
             paciente_id: pacienteId,
-            profesional_id: session?.user.id,
+            profesional_id: session.user.id,
             respuestas_json: respuestasDinamicas,
           })
-          .select()
+          .select("id")
           .single();
 
+        if (error) throw error;
         if (data) setIdHistoriaDinamica(data.id);
       }
 
-      alert("✅ Ficha clínica actualizada exitosamente.");
+      alert("Ficha clínica actualizada exitosamente.");
       setEditandoHistoria(false);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error(error);
-      alert("Error al guardar la ficha clínica.");
+      alert(
+        error instanceof Error
+          ? `Error al guardar la ficha clínica: ${error.message}`
+          : "Error al guardar la ficha clínica.",
+      );
     } finally {
       setGuardandoHistoria(false);
     }
@@ -294,49 +380,63 @@ export default function FichaPacientePage() {
   const subirDocumento = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024)
-      return alert("El archivo es demasiado grande. Máximo 10MB.");
+    if (file.size > 10 * 1024 * 1024) {
+      alert("El archivo es demasiado grande. Máximo 10MB.");
+      e.target.value = "";
+      return;
+    }
 
     setSubiendoDoc(true);
+    let archivoSubidoPath: string | null = null;
+
     try {
       const {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) throw new Error("Sin sesión activa.");
 
-      let tenantID = null;
       const { data: tu } = await supabase
         .from("tenant_users")
         .select("tenant_id")
         .eq("usuario_id", session.user.id)
+        .limit(1)
         .maybeSingle();
-      if (tu?.tenant_id) tenantID = tu.tenant_id;
 
-      const fileExt = file.name.split(".").pop();
+      const fileExt = file.name.split(".").pop() || "bin";
       const fileName = `${pacienteId}/${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
 
       const { error: uploadError } = await supabase.storage
         .from("documentos_pacientes")
         .upload(fileName, file);
-      if (uploadError)
+      if (uploadError) {
         throw new Error(`STORAGE RECHAZADO: ${uploadError.message}`);
+      }
+
+      archivoSubidoPath = fileName;
 
       const { error: dbError } = await supabase
         .from("documentos_clinicos")
         .insert({
-          tenant_id: tenantID,
+          tenant_id: tu?.tenant_id || null,
           paciente_id: pacienteId,
           psicologo_id: session.user.id,
           storage_path: fileName,
-          mime_type: file.type,
+          mime_type: file.type || "application/octet-stream",
           size_bytes: file.size,
           categoria: "general",
         });
 
       if (dbError) throw new Error(`DB RECHAZO: ${dbError.message}`);
-      alert("✅ Archivo guardado y encriptado exitosamente en la bóveda.");
-      cargarDocumentos();
+
+      archivoSubidoPath = null;
+      alert("Archivo guardado exitosamente en la bóveda.");
+      await cargarDocumentos();
     } catch (error: unknown) {
+      if (archivoSubidoPath) {
+        await supabase.storage
+          .from("documentos_pacientes")
+          .remove([archivoSubidoPath]);
+      }
       alert(error instanceof Error ? error.message : "Error desconocido.");
     } finally {
       setSubiendoDoc(false);
@@ -349,8 +449,9 @@ export default function FichaPacientePage() {
       const { data, error } = await supabase.storage
         .from("documentos_pacientes")
         .createSignedUrl(path, 60);
-      if (error || !data)
+      if (error || !data) {
         throw new Error("No se pudo obtener la llave de acceso.");
+      }
       setVisorDoc({
         url: data.signedUrl,
         tipo: mimeType.includes("pdf") ? "pdf" : "imagen",
@@ -362,56 +463,72 @@ export default function FichaPacientePage() {
   };
 
   const formatearTamaño = (bytes: number) => {
-    if (bytes < 1024) return bytes + " B";
-    else if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
-    else return (bytes / 1048576).toFixed(1) + " MB";
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1048576).toFixed(1)} MB`;
   };
 
   const guardarNota = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!historiaBase)
-      return alert("Error: El expediente base no está inicializado.");
+    if (!historiaBaseId) {
+      alert("Error: El expediente base no está inicializado.");
+      return;
+    }
+
     setGuardandoNota(true);
     try {
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
+      if (!session?.user?.id) throw new Error("Sesión expirada.");
+
+      const { fecha, hora } = obtenerFechaHoraEcuador();
       const { error } = await supabase.from("hcu_evoluciones").insert([
         {
-          historia_clinica_id: historiaBase.id,
-          psicologo_id: session?.user.id,
-          fecha: nuevaNota.fecha,
-          hora: nuevaNota.hora,
+          historia_clinica_id: historiaBaseId,
+          psicologo_id: session.user.id,
+          fecha: nuevaNota.fecha || fecha,
+          hora: nuevaNota.hora || hora,
           motivo_sesion: `SUBJETIVO Y OBJETIVO:\n${nuevaNota.subjetivo}\n${nuevaNota.objetivo}`,
           respuesta_paciente: `ANÁLISIS CLÍNICO:\n${nuevaNota.analisis}`,
           intervencion_tecnicas: `PLAN TERAPÉUTICO:\n${nuevaNota.plan}`,
         },
       ]);
+
       if (error) throw error;
+
       setNuevaNota({
-        ...nuevaNota,
+        fecha: "",
+        hora: "",
         subjetivo: "",
         objetivo: "",
         analisis: "",
         plan: "",
       });
       setModalNotaAbierto(false);
-      cargarNotas();
-    } catch (error) {
+      await cargarNotas(historiaBaseId);
+    } catch (error: unknown) {
       console.error(error);
+      alert(
+        error instanceof Error
+          ? `No se pudo guardar la evolución: ${error.message}`
+          : "No se pudo guardar la evolución.",
+      );
     } finally {
       setGuardandoNota(false);
     }
   };
 
-  if (cargando)
+  if (cargando) {
     return (
       <div className="flex h-[80vh] items-center justify-center">
         <div className="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
       </div>
     );
+  }
 
-  if (errorUI || !paciente)
+  if (errorUI || !paciente) {
     return (
       <div className="p-10 text-center">
         <h2 className="text-xl font-black text-slate-900">Acceso Denegado</h2>
@@ -426,9 +543,13 @@ export default function FichaPacientePage() {
         </Link>
       </div>
     );
+  }
+
+  const { nombre: nombrePaciente, iniciales } =
+    obtenerNombreYIniciales(paciente);
 
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto animate-in fade-in duration-500 relative pb-20">
+    <div className="p-6 md:p-8 max-w-7xl mx-auto relative pb-20">
       <Link
         href="/dashboard-psicologo/pacientes"
         className="inline-flex items-center gap-2 text-slate-500 hover:text-indigo-600 font-bold text-sm mb-6 transition-colors"
@@ -453,13 +574,12 @@ export default function FichaPacientePage() {
         <div className="absolute top-0 right-0 w-64 h-64 bg-linear-to-br from-indigo-50 to-emerald-50 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none"></div>
         <div className="flex items-center gap-6 relative z-10">
           <div className="w-20 h-20 bg-linear-to-br from-indigo-500 to-indigo-700 text-white rounded-2xl flex items-center justify-center text-4xl font-black shadow-lg shadow-indigo-500/30 shrink-0 uppercase">
-            {paciente.nombres.charAt(0)}
-            {paciente.apellidos.charAt(0)}
+            {iniciales}
           </div>
           <div>
             <div className="flex items-center gap-3 mb-1">
               <h1 className="text-3xl font-black text-slate-900">
-                {paciente.nombres} {paciente.apellidos}
+                {nombrePaciente}
               </h1>
               <span className="bg-emerald-100 text-emerald-700 text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider">
                 Expediente Activo
@@ -485,11 +605,13 @@ export default function FichaPacientePage() {
       </div>
 
       <div className="flex border-b border-slate-200 mb-8 overflow-x-auto hide-scrollbar">
-        {[
-          { id: "evolucion", nombre: "Notas de Evolución" },
-          { id: "historia", nombre: "Ficha Clínica" }, // 🟢 Nueva pestaña dinámica
-          { id: "documentos", nombre: "Documentos Adjuntos" },
-        ].map((tab) => (
+        {(
+          [
+            { id: "evolucion", nombre: "Notas de Evolución" },
+            { id: "historia", nombre: "Ficha Clínica" },
+            { id: "documentos", nombre: "Documentos Adjuntos" },
+          ] as const
+        ).map((tab) => (
           <button
             key={tab.id}
             onClick={() => setPestanaActiva(tab.id)}
@@ -501,28 +623,27 @@ export default function FichaPacientePage() {
       </div>
 
       <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-100 min-h-100">
-        {/* ============================================================== */}
-        {/* PESTAÑA: NOTAS SOAP                                            */}
-        {/* ============================================================== */}
+        {/* PESTAÑA: NOTAS SOAP */}
         {pestanaActiva === "evolucion" && (
-          <div className="animate-in fade-in duration-300">
+          <div>
             <div className="flex justify-between items-center mb-8">
               <div>
                 <h3 className="text-2xl font-black text-slate-900">
                   Bóveda de Evoluciones
                 </h3>
                 <p className="text-slate-500 font-medium mt-1">
-                  Registros médicos en formato SOAP.
+                  Registros clínicos en formato SOAP.
                 </p>
               </div>
               <button
-                onClick={() => setModalNotaAbierto(true)}
+                onClick={abrirModalNota}
                 className="bg-indigo-600 text-white font-bold px-6 py-3 rounded-xl hover:bg-indigo-700 transition-all shadow-md"
               >
                 Nueva Nota SOAP
               </button>
             </div>
-            {cargandoNotas ? (
+
+            {!notasCargadas ? (
               <div className="py-12 flex justify-center">
                 <div className="w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
               </div>
@@ -541,7 +662,7 @@ export default function FichaPacientePage() {
                     </div>
                     <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm">
                       <h4 className="text-lg font-black text-slate-900 mb-4">
-                        {new Date(nota.creado_el).toLocaleDateString()}
+                        {new Date(nota.creado_el).toLocaleDateString("es-EC")}
                       </h4>
                       <p className="text-slate-700 bg-slate-50 p-4 rounded-xl text-sm leading-relaxed whitespace-pre-wrap font-medium">
                         {nota.contenido}
@@ -554,11 +675,9 @@ export default function FichaPacientePage() {
           </div>
         )}
 
-        {/* ============================================================== */}
-        {/* PESTAÑA: FICHA CLÍNICA (RENDERIZADO DINÁMICO)                  */}
-        {/* ============================================================== */}
+        {/* PESTAÑA: FICHA CLÍNICA (RENDERIZADO DINÁMICO) */}
         {pestanaActiva === "historia" && (
-          <div className="animate-in fade-in duration-300">
+          <div>
             {!plantillaDinamica ? (
               <div className="p-12 border-2 border-dashed border-slate-300 rounded-3xl text-center">
                 <div className="w-20 h-20 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
@@ -694,7 +813,7 @@ export default function FichaPacientePage() {
                       <button
                         type="submit"
                         disabled={guardandoHistoria}
-                        className="px-8 py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-md"
+                        className="px-8 py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-md disabled:opacity-50"
                       >
                         {guardandoHistoria
                           ? "Guardando..."
@@ -732,11 +851,9 @@ export default function FichaPacientePage() {
           </div>
         )}
 
-        {/* ============================================================== */}
-        {/* PESTAÑA: DOCUMENTOS ADJUNTOS                                   */}
-        {/* ============================================================== */}
+        {/* PESTAÑA: DOCUMENTOS ADJUNTOS */}
         {pestanaActiva === "documentos" && (
-          <div className="animate-in fade-in duration-300">
+          <div>
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
               <div>
                 <h3 className="text-2xl font-black text-slate-900">
@@ -774,7 +891,7 @@ export default function FichaPacientePage() {
               </label>
             </div>
 
-            {cargandoDocs ? (
+            {!docsCargados ? (
               <div className="py-12 flex justify-center">
                 <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
               </div>
@@ -831,7 +948,8 @@ export default function FichaPacientePage() {
                         {doc.storage_path.split("/").pop()}
                       </h4>
                       <p className="text-xs text-slate-500">
-                        Subido: {new Date(doc.creado_el).toLocaleDateString()}
+                        Subido:{" "}
+                        {new Date(doc.creado_el).toLocaleDateString("es-EC")}
                       </p>
                     </div>
                     <button
@@ -887,7 +1005,7 @@ export default function FichaPacientePage() {
       {/* Modal de Notas SOAP */}
       {modalNotaAbierto && (
         <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 sm:p-6 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl w-full max-w-4xl max-h-[95vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-200 border border-slate-100 overflow-hidden">
+          <div className="bg-white rounded-3xl w-full max-w-4xl max-h-[95vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
               <h2 className="text-2xl font-black text-slate-900">
                 Nueva Evolución SOAP
@@ -962,7 +1080,7 @@ export default function FichaPacientePage() {
                 <button
                   type="submit"
                   disabled={guardandoNota}
-                  className="px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg min-w-50"
+                  className="px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg min-w-50 disabled:opacity-50"
                 >
                   {guardandoNota ? "Guardando..." : "Guardar Bóveda"}
                 </button>
