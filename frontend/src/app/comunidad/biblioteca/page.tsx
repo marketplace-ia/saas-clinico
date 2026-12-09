@@ -76,11 +76,16 @@ export default function BibliotecaComunidadPage() {
 
   const tieneAcceso = (nivelAcceso: string) => {
     if (nivelAcceso === "publico") return true;
+    const rol = (rolUsuario || "").toLowerCase().trim();
     if (
       nivelAcceso === "restringido" &&
-      (rolUsuario === "psicologo" || rolUsuario === "secretaria")
-    )
+      (rol === "psicologo" ||
+        rol === "medico" ||
+        rol === "equipo_administrativo" ||
+        rol === "secretaria")
+    ) {
       return true;
+    }
     return false;
   };
 

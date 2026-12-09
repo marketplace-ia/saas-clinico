@@ -246,7 +246,7 @@ export default function SidebarMedico() {
           ),
         },
         {
-          name: "Directorio Médico",
+          name: "Equipo Administrativo",
           path: "/dashboard-medico/equipo",
           icon: (
             <svg

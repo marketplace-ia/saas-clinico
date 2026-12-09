@@ -246,7 +246,7 @@ export default function SidebarPsicologo() {
           ),
         },
         {
-          name: "Mi Equipo",
+          name: "Equipo Administrativo",
           path: "/dashboard-psicologo/equipo",
           icon: (
             <svg

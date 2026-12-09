@@ -2,14 +2,18 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { User } from "@supabase/supabase-js";
 
+const esRolEquipoAdmin = (rol: string) =>
+  rol === "equipo_administrativo" || rol === "secretaria";
+
 function getDashboardPorRol(rol: string): string {
   switch (rol) {
     case "psicologo":
       return "/dashboard-psicologo";
     case "medico":
       return "/dashboard-medico";
+    case "equipo_administrativo":
     case "secretaria":
-      return "/dashboard-secretaria";
+      return "/dashboard-administracion";
     default:
       return "/dashboard-paciente";
   }
@@ -22,8 +26,6 @@ export async function proxy(request: NextRequest) {
   if (currentPath === "/robots.txt" || currentPath === "/sitemap.xml") {
     return NextResponse.next();
   }
-
-  console.log(`\n[PROXY START] Petición a: ${currentPath}`);
 
   let supabaseResponse = NextResponse.next({
     request: { headers: request.headers },
@@ -75,6 +77,17 @@ export async function proxy(request: NextRequest) {
       return supabaseResponse;
     }
 
+    // Si un usuario sin sesión intenta abrir la activación administrativa, enviarlo a login-personal en modo activación
+    if (
+      !user &&
+      (currentPath.startsWith("/activacion-administracion") ||
+        currentPath.startsWith("/activacion-secretaria"))
+    ) {
+      return NextResponse.redirect(
+        new URL("/login-personal?activacion=1", request.url),
+      );
+    }
+
     // LISTA BLANCA PÚBLICA (Incluye /directorio y /p/)
     if (
       !user &&
@@ -110,14 +123,17 @@ export async function proxy(request: NextRequest) {
           timeout(8000),
         ]);
 
-        if (roleResult.data && roleResult.data.rol) {
-          rol = roleResult.data.rol as string;
+        if (roleResult.data?.rol) {
+          rol = String(roleResult.data.rol).toLowerCase().trim();
         }
       } catch (e) {
         console.error("[PROXY ERROR] Fallo al buscar rol:", e);
       }
 
       const dashboardDestino = getDashboardPorRol(rol);
+      const esEquipoAdmin = esRolEquipoAdmin(rol);
+      const modoActivacion =
+        request.nextUrl.searchParams.get("activacion") === "1";
 
       // PROTECCIÓN DEL PANEL DE ADMINISTRADOR (Clinesfera SuperAdmin)
       if (currentPath.startsWith("/admin")) {
@@ -127,6 +143,21 @@ export async function proxy(request: NextRequest) {
         if (user.email !== adminEmail) {
           return NextResponse.redirect(new URL(dashboardDestino, request.url));
         }
+      }
+
+      // Redirigir /activacion-secretaria a /activacion-administracion
+      if (currentPath.startsWith("/activacion-secretaria")) {
+        return NextResponse.redirect(
+          new URL("/activacion-administracion", request.url),
+        );
+      }
+
+      // Impedir que médicos o psicólogos entren a la activación de equipo administrativo
+      if (
+        currentPath.startsWith("/activacion-administracion") &&
+        (rol === "medico" || rol === "psicologo")
+      ) {
+        return NextResponse.redirect(new URL(dashboardDestino, request.url));
       }
 
       if (
@@ -145,10 +176,35 @@ export async function proxy(request: NextRequest) {
       }
 
       if (
-        currentPath.startsWith("/dashboard-secretaria") &&
-        rol !== "secretaria"
+        currentPath.startsWith("/dashboard-administracion") &&
+        !esEquipoAdmin
       ) {
         return NextResponse.redirect(new URL(dashboardDestino, request.url));
+      }
+
+      // Compatibilidad temporal para rutas antiguas /dashboard-secretaria/*
+      if (currentPath.startsWith("/dashboard-secretaria")) {
+        if (esEquipoAdmin) {
+          const nuevaRuta = currentPath.replace(
+            /^\/dashboard-secretaria/,
+            "/dashboard-administracion",
+          );
+          return NextResponse.redirect(new URL(nuevaRuta, request.url));
+        }
+        return NextResponse.redirect(new URL(dashboardDestino, request.url));
+      }
+
+      // Si inició sesión en /login-personal?activacion=1 y aún no es personal clínico/admin, enviarlo a canjear su código
+      if (
+        currentPath === "/login-personal" &&
+        modoActivacion &&
+        rol !== "medico" &&
+        rol !== "psicologo" &&
+        !esEquipoAdmin
+      ) {
+        return NextResponse.redirect(
+          new URL("/activacion-administracion", request.url),
+        );
       }
 
       if (

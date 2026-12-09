@@ -41,9 +41,12 @@ export default function ComunidadPremiumLayout({
             .eq("correo", email)
             .maybeSingle();
 
-          let ruta = "/dashboard-paciente"; // Default
-          if (data?.rol === "psicologo") ruta = "/dashboard-psicologo";
-          if (data?.rol === "secretaria") ruta = "/dashboard-secretaria";
+          const rol = (data?.rol || "").toLowerCase().trim();
+          let ruta = "/dashboard-paciente";
+          if (rol === "psicologo") ruta = "/dashboard-psicologo";
+          if (rol === "medico") ruta = "/dashboard-medico";
+          if (rol === "equipo_administrativo" || rol === "secretaria")
+            ruta = "/dashboard-administracion";
 
           setUsuarioLogueado({
             iniciales: email.substring(0, 2).toUpperCase(),

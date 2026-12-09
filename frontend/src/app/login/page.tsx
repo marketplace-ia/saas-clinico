@@ -149,12 +149,14 @@ export default function LoginPage() {
           .maybeSingle();
 
         // 🟢 EL GUARDIÁN DE PACIENTES: Bloquea a Psicólogos, Médicos y Secretarias
+        const rol = (data?.rol || "").toLowerCase().trim();
+
+        // Bloquea a Psicólogos, Médicos y Equipo Administrativo en el acceso de pacientes
         if (
-          data &&
-          data.rol &&
-          (data.rol === "psicologo" ||
-            data.rol === "medico" ||
-            data.rol === "secretaria")
+          rol === "psicologo" ||
+          rol === "medico" ||
+          rol === "equipo_administrativo" ||
+          rol === "secretaria"
         ) {
           await supabase.auth.signOut();
           setError(t.staffError);

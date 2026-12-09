@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
 import { useLanguage, LangType } from "../../context/LanguageContext";
@@ -8,6 +9,7 @@ import { useLanguage, LangType } from "../../context/LanguageContext";
 interface AdminAuthTranslation {
   title: string;
   subtitle: string;
+  activationBanner: string;
   email: string;
   pass: string;
   btn: string;
@@ -17,12 +19,17 @@ interface AdminAuthTranslation {
   googleBtn: string;
   forgot: string;
   patientError: string;
+  haveInvite: string;
+  activateLink: string;
 }
 
 const translations: Record<LangType, AdminAuthTranslation> = {
   es: {
     title: "Acceso Administrativo",
-    subtitle: "Portal exclusivo para Médicos, Psicólogos y Secretariado",
+    subtitle:
+      "Portal exclusivo para Médicos, Psicólogos y Equipo Administrativo",
+    activationBanner:
+      "Modo activación: inicia sesión con tu cuenta para ingresar el código de invitación de tu especialista.",
     email: "Correo corporativo",
     pass: "Contraseña",
     btn: "Ingresar al Sistema Clínico",
@@ -32,11 +39,16 @@ const translations: Record<LangType, AdminAuthTranslation> = {
     googleBtn: "Continuar con Google",
     forgot: "¿Olvidaste tu contraseña?",
     patientError:
-      "Acceso denegado. Este portal es exclusivo para personal clínico.",
+      "Acceso denegado. Este portal es exclusivo para personal clínico y equipo administrativo.",
+    haveInvite: "¿Tienes un código de invitación del consultorio?",
+    activateLink: "Activar cuenta de Equipo Administrativo",
   },
   en: {
     title: "Administrative Access",
-    subtitle: "Exclusive portal for Doctors, Psychologists, and Staff",
+    subtitle:
+      "Exclusive portal for Doctors, Psychologists, and Administrative Team",
+    activationBanner:
+      "Activation mode: sign in with your account to enter your specialist's invitation code.",
     email: "Corporate Email",
     pass: "Password",
     btn: "Enter Clinical System",
@@ -45,11 +57,15 @@ const translations: Record<LangType, AdminAuthTranslation> = {
     or: "Or log in with",
     googleBtn: "Continue with Google",
     forgot: "Forgot your password?",
-    patientError: "Access denied. This portal is for clinical staff only.",
+    patientError:
+      "Access denied. This portal is for clinical and administrative staff only.",
+    haveInvite: "Have a clinic invitation code?",
+    activateLink: "Activate Administrative Team account",
   },
   zh: {
     title: "管理访问",
-    subtitle: "医生、心理学家和工作人员的专属门户",
+    subtitle: "医生、心理学家和行政团队的专属门户",
+    activationBanner: "激活模式：请先登录您的账户，然后输入专家提供的邀请码。",
     email: "企业电子邮件",
     pass: "密码",
     btn: "进入临床系统",
@@ -58,11 +74,15 @@ const translations: Record<LangType, AdminAuthTranslation> = {
     or: "或使用以下方式登录",
     googleBtn: "使用 Google 继续",
     forgot: "忘记密码？",
-    patientError: "拒绝访问。此门户仅供临床人员使用。",
+    patientError: "拒绝访问。此门户仅供临床和行政人员使用。",
+    haveInvite: "有诊所邀请码吗？",
+    activateLink: "激活行政团队账户",
   },
   hi: {
     title: "प्रशासनिक पहुँच",
-    subtitle: "डॉक्टरों, मनोवैज्ञानिकों और कर्मचारियों के लिए विशेष पोर्टल",
+    subtitle: "डॉक्टरों, मनोवैज्ञानिकों और प्रशासनिक टीम के लिए विशेष पोर्टल",
+    activationBanner:
+      "सक्रियण मोड: अपने विशेषज्ञ का आमंत्रण कोड दर्ज करने के लिए साइन इन करें।",
     email: "कॉर्पोरेट ईमेल",
     pass: "पासवर्ड",
     btn: "क्लिनिकल सिस्टम में प्रवेश करें",
@@ -71,11 +91,17 @@ const translations: Record<LangType, AdminAuthTranslation> = {
     or: "या इसके साथ लॉग इन करें",
     googleBtn: "Google के साथ जारी रखें",
     forgot: "क्या आप अपना पासवर्ड भूल गए?",
-    patientError: "प्रवेश निषेध। यह पोर्टल केवल नैदानिक कर्मचारियों के लिए है।",
+    patientError:
+      "प्रवेश निषेध। यह पोर्टल केवल नैदानिक और प्रशासनिक कर्मचारियों के लिए है।",
+    haveInvite: "क्या आपके पास क्लिनिक आमंत्रण कोड है?",
+    activateLink: "प्रशासनिक टीम खाता सक्रिय करें",
   },
   fr: {
     title: "Accès Administratif",
-    subtitle: "Portail exclusif pour les médecins, psychologues et personnel",
+    subtitle:
+      "Portail exclusif pour les médecins, psychologues et l'équipe administrative",
+    activationBanner:
+      "Mode activation : connectez-vous pour saisir le code d'invitation de votre spécialiste.",
     email: "E-mail professionnel",
     pass: "Mot de passe",
     btn: "Entrer dans le système clinique",
@@ -84,11 +110,16 @@ const translations: Record<LangType, AdminAuthTranslation> = {
     or: "Ou connectez-vous avec",
     googleBtn: "Continuer avec Google",
     forgot: "Mot de passe oublié ?",
-    patientError: "Accès refusé. Ce portail est réservé au personnel clinique.",
+    patientError:
+      "Accès refusé. Ce portail est réservé au personnel clinique et administratif.",
+    haveInvite: "Vous avez un code d'invitation du cabinet ?",
+    activateLink: "Activer un compte Équipe Administrative",
   },
   ar: {
     title: "الوصول الإداري",
-    subtitle: "بوابة حصرية للأطباء وعلماء النفس والموظفين",
+    subtitle: "بوابة حصرية للأطباء وعلماء النفس والفريق الإداري",
+    activationBanner:
+      "وضع التفعيل: قم بتسجيل الدخول لإدخال رمز الدعوة المقدم من المختص.",
     email: "البريد الإلكتروني للشركة",
     pass: "كلمة المرور",
     btn: "الدخول إلى النظام السريري",
@@ -97,11 +128,16 @@ const translations: Record<LangType, AdminAuthTranslation> = {
     or: "أو سجل دخولك باستخدام",
     googleBtn: "المتابعة باستخدام Google",
     forgot: "هل نسيت كلمة المرور؟",
-    patientError: "تم الرفض. هذه البوابة مخصصة للموظفين الطبيين فقط.",
+    patientError: "تم الرفض. هذه البوابة مخصصة للطاقم الطبي والإداري فقط.",
+    haveInvite: "هل لديك رمز دعوة من العيادة؟",
+    activateLink: "تفعيل حساب الفريق الإداري",
   },
 };
 
-export default function LoginPersonalPage() {
+function LoginPersonalContent() {
+  const searchParams = useSearchParams();
+  const modoActivacion = searchParams.get("activacion") === "1";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -124,26 +160,31 @@ export default function LoginPersonalPage() {
           .eq("correo", userEmail)
           .maybeSingle();
 
-        if (
-          !data ||
-          !data.rol ||
-          (data.rol !== "psicologo" &&
-            data.rol !== "medico" &&
-            data.rol !== "secretaria")
-        ) {
-          await supabase.auth.signOut();
-          setError(t.patientError);
-          setCargando(false);
+        const rol = (data?.rol || "").toLowerCase().trim();
+
+        if (rol === "psicologo") {
+          window.location.href = "/dashboard-psicologo";
           return;
         }
 
-        if (data.rol === "psicologo") {
-          window.location.href = "/dashboard-psicologo";
-        } else if (data.rol === "medico") {
+        if (rol === "medico") {
           window.location.href = "/dashboard-medico";
-        } else if (data.rol === "secretaria") {
-          window.location.href = "/dashboard-secretaria";
+          return;
         }
+
+        if (rol === "equipo_administrativo" || rol === "secretaria") {
+          window.location.href = "/dashboard-administracion";
+          return;
+        }
+
+        if (modoActivacion) {
+          window.location.href = "/activacion-administracion";
+          return;
+        }
+
+        await supabase.auth.signOut();
+        setError(t.patientError);
+        setCargando(false);
       } catch (e) {
         console.error("Error validando personal:", e);
         await supabase.auth.signOut();
@@ -153,19 +194,19 @@ export default function LoginPersonalPage() {
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) enrutarPersonal(session);
+      if (session) void enrutarPersonal(session);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session) {
-        enrutarPersonal(session);
+        void enrutarPersonal(session);
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [t.patientError, t.error]);
+  }, [t.patientError, t.error, modoActivacion]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -186,10 +227,14 @@ export default function LoginPersonalPage() {
 
   const handleGoogleAuth = async () => {
     try {
+      const destino = modoActivacion
+        ? `${window.location.origin}/login-personal?activacion=1`
+        : `${window.location.origin}/login-personal`;
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/login-personal`,
+          redirectTo: destino,
         },
       });
       if (error) throw error;
@@ -227,8 +272,8 @@ export default function LoginPersonalPage() {
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
         <div className="flex justify-center">
-          <div className="w-12 h-12 bg-linear-to-br from-indigo-500 to-teal-400 text-white rounded-xl flex items-center justify-center font-bold text-2xl shadow-lg">
-            Ψ
+          <div className="w-12 h-12 bg-linear-to-br from-indigo-500 to-teal-400 text-white rounded-xl flex items-center justify-center font-black text-xl shadow-lg">
+            C
           </div>
         </div>
         <h2 className="mt-6 text-center text-3xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -241,6 +286,12 @@ export default function LoginPersonalPage() {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
         <div className="bg-white dark:bg-[#111] py-8 px-6 shadow-xl rounded-3xl border border-slate-200 dark:border-white/10 sm:px-10 transition-colors duration-300">
+          {modoActivacion && (
+            <div className="mb-6 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 p-4 rounded-xl text-xs font-bold border border-indigo-200 dark:border-indigo-500/30">
+              {t.activationBanner}
+            </div>
+          )}
+
           <form className="space-y-6" onSubmit={handleLogin}>
             {error && (
               <div
@@ -340,8 +391,36 @@ export default function LoginPersonalPage() {
               {t.googleBtn}
             </button>
           </div>
+
+          {!modoActivacion && (
+            <div className="mt-6 pt-5 border-t border-slate-100 dark:border-white/10 text-center">
+              <p className="text-xs text-slate-500 dark:text-gray-400 mb-1">
+                {t.haveInvite}
+              </p>
+              <Link
+                href="/login-personal?activacion=1"
+                className="text-xs font-bold text-indigo-600 dark:text-teal-400 hover:underline"
+              >
+                {t.activateLink} →
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPersonalPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 dark:bg-[#0a0a0a] flex items-center justify-center">
+          <div className="w-8 h-8 border-4 border-slate-200 border-t-indigo-600 rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <LoginPersonalContent />
+    </Suspense>
   );
 }

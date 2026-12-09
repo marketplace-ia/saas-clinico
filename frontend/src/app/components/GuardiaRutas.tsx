@@ -15,60 +15,91 @@ export default function GuardiaRutas({
   const [estadoSuscripcion, setEstadoSuscripcion] = useState("activa");
 
   useEffect(() => {
+    let cancelado = false;
+
     const verificarRutasYRoles = async () => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
+      if (cancelado) return;
+
       const rutasPublicas = ["/", "/login", "/registro", "/login-personal"];
       const esRutaPublica = rutasPublicas.includes(pathname);
 
       if (!session) {
         if (!esRutaPublica) router.push("/login");
         else setCargando(false);
-      } else {
-        const { data: perfil } = await supabase
-          .from("roles_usuarios")
-          .select("rol")
-          .eq("correo", session.user.email)
-          .single();
-
-        const rolUsuario = perfil?.rol || "paciente";
-
-        if (esRutaPublica) {
-          if (rolUsuario === "paciente") router.push("/dashboard-paciente");
-          else if (rolUsuario === "psicologo")
-            router.push("/dashboard-psicologo");
-          else if (rolUsuario === "secretaria")
-            router.push("/dashboard-secretaria");
-        } else {
-          if (rolUsuario === "psicologo") {
-            const { data: tu } = await supabase
-              .from("tenant_users")
-              .select("tenant_id, tenants(estado_suscripcion)")
-              .eq("usuario_id", session.user.id)
-              .single();
-
-            // 🟢 CORRECCIÓN TYPESCRIPT: Eliminamos el 'any' usando un tipo explícito
-            type TenantData = { estado_suscripcion?: string };
-            const tenantObj = tu?.tenants as TenantData | null | undefined;
-            const estadoDB = tenantObj?.estado_suscripcion || "restringido";
-
-            setEstadoSuscripcion(estadoDB);
-          }
-          setCargando(false);
-        }
+        return;
       }
+
+      const { data: perfil } = await supabase
+        .from("roles_usuarios")
+        .select("rol")
+        .eq("correo", session.user.email)
+        .maybeSingle();
+
+      if (cancelado) return;
+
+      const rolUsuario = (perfil?.rol || "paciente").toLowerCase().trim();
+      const modoActivacion =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("activacion") === "1";
+
+      if (esRutaPublica) {
+        if (
+          pathname === "/login-personal" &&
+          modoActivacion &&
+          rolUsuario === "paciente"
+        ) {
+          router.push("/activacion-administracion");
+          return;
+        }
+
+        if (rolUsuario === "paciente") router.push("/dashboard-paciente");
+        else if (rolUsuario === "psicologo")
+          router.push("/dashboard-psicologo");
+        else if (rolUsuario === "medico") router.push("/dashboard-medico");
+        else if (
+          rolUsuario === "equipo_administrativo" ||
+          rolUsuario === "secretaria"
+        )
+          router.push("/dashboard-administracion");
+        return;
+      }
+
+      if (rolUsuario === "psicologo") {
+        const { data: tu } = await supabase
+          .from("tenant_users")
+          .select("tenant_id, tenants(estado_suscripcion)")
+          .eq("usuario_id", session.user.id)
+          .limit(1)
+          .maybeSingle();
+
+        if (cancelado) return;
+
+        type TenantData = { estado_suscripcion?: string };
+        const tenantObj = tu?.tenants as TenantData | null | undefined;
+        const estadoDB = tenantObj?.estado_suscripcion || "restringido";
+
+        setEstadoSuscripcion(estadoDB);
+      }
+
+      setCargando(false);
     };
 
-    verificarRutasYRoles();
+    void verificarRutasYRoles();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(() => {
-      verificarRutasYRoles();
+      void verificarRutasYRoles();
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      cancelado = true;
+      subscription.unsubscribe();
+    };
   }, [pathname, router]);
 
   if (cargando) {
@@ -94,7 +125,6 @@ export default function GuardiaRutas({
       </div>
 
       {accesoBloqueado && (
-        /* 🟢 CORRECCIÓN TAILWIND: z-100 en lugar de z-[100] */
         <div className="fixed inset-0 z-100 flex flex-col items-center justify-center bg-slate-50/80 backdrop-blur-md p-6">
           <div className="bg-white p-8 md:p-12 rounded-3xl shadow-2xl max-w-lg text-center border border-slate-100 animate-in zoom-in-95 duration-300">
             <div className="w-20 h-20 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6">
