@@ -5,14 +5,15 @@ import { supabase } from "../../../../lib/supabase";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-interface PerfilPsicologo {
-  id: string;
-  psicologo_id: string;
+interface ProfesionalVerificacion {
+  profesional_id: string;
+  tipo_rol: "medico" | "psicologo";
   nombres: string;
   apellidos: string;
-  especialidad: string;
-  ciudad: string;
-  estado_verificacion: string;
+  especialidad: string | null;
+  ciudad: string | null;
+  registro_info: string | null;
+  estado_verificacion: string | null;
   url_documento: string | null;
 }
 
@@ -59,7 +60,9 @@ export default function SuperAdminHubPage() {
 
   const [procesandoAccion, setProcesandoAccion] = useState<string | null>(null);
 
-  const [profesionales, setProfesionales] = useState<PerfilPsicologo[]>([]);
+  const [profesionales, setProfesionales] = useState<ProfesionalVerificacion[]>(
+    [],
+  );
   const [filtroIdentidad, setFiltroIdentidad] = useState<
     "pendiente" | "aprobado" | "rechazado"
   >("pendiente");
@@ -81,134 +84,210 @@ export default function SuperAdminHubPage() {
     tipo: "pdf" | "imagen";
   }>({ abierto: false, titulo: "", archivo_url: "", tipo: "pdf" });
 
-  const cargarDatosAdmin = useCallback(async () => {
-    setCargando(true);
+  const cargarDatosAdmin = useCallback(
+    async (mostrarLoader = false) => {
+      if (mostrarLoader) setCargando(true);
 
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-      const adminEmail =
-        process.env.NEXT_PUBLIC_SUPERADMIN_EMAIL ||
-        "pinedaesteban535@gmail.com";
+        const adminEmail =
+          process.env.NEXT_PUBLIC_SUPERADMIN_EMAIL ||
+          "pinedaesteban535@gmail.com";
 
-      if (!session || session.user.email !== adminEmail) {
-        router.push("/login");
-        return;
-      }
+        if (!session || session.user.email !== adminEmail) {
+          router.push("/login");
+          return;
+        }
 
-      const { data: dataPerfiles, error: errPerfiles } = await supabase
-        .from("perfil_psicologo")
-        .select("*");
+        const [resPsicologos, resMedicos, resPlanes, resPagos, resTickets] =
+          await Promise.all([
+            supabase
+              .from("perfil_psicologo")
+              .select(
+                "psicologo_id, nombres, apellidos, especialidad, ciudad, cedula, estado_verificacion, url_documento",
+              ),
+            supabase
+              .from("perfil_medico")
+              .select(
+                "medico_id, nombres, apellidos, especialidad, ciudad, registro_senescyt, codigo_msp, estado_verificacion, url_documento",
+              ),
+            supabase.from("planes").select("id, nombre"),
+            supabase
+              .from("pagos")
+              .select(`*, perfil_psicologo (nombres, apellidos)`)
+              .eq("entidad_tipo", "suscripcion")
+              .order("fecha_creacion", { ascending: false }),
+            supabase
+              .from("soporte_tickets")
+              .select("*")
+              .order("creado_el", { ascending: false }),
+          ]);
 
-      if (errPerfiles)
-        throw new Error(`Error en Perfiles: ${errPerfiles.message}`);
-
-      if (dataPerfiles) {
-        setProfesionales(dataPerfiles);
-      }
-
-      const { data: dataPlanes } = await supabase
-        .from("planes")
-        .select("id, nombre");
-
-      const { data: dataMedicos } = await supabase
-        .from("perfil_medico")
-        .select("medico_id, nombres, apellidos");
-
-      const { data: dataPagos, error: errPagos } = await supabase
-        .from("pagos")
-        .select(`*, perfil_psicologo (nombres, apellidos)`)
-        .eq("entidad_tipo", "suscripcion")
-        .order("fecha_creacion", { ascending: false });
-
-      if (errPagos) throw new Error(`Error en Pagos: ${errPagos.message}`);
-
-      if (dataPagos) {
-        const pagosDB = dataPagos as unknown as Array<
-          PagoSuscripcion & { entidad_id: string }
-        >;
-        const pagosEnriquecidos = pagosDB.map((pago) => {
-          const planAsociado = dataPlanes?.find(
-            (plan) => plan.id === pago.entidad_id,
+        if (resPsicologos.error) {
+          throw new Error(
+            `Error en Perfiles Psicólogos: ${resPsicologos.error.message}`,
           );
-          const medicoAsociado = pago.medico_id
-            ? dataMedicos?.find((m) => m.medico_id === pago.medico_id)
-            : null;
+        }
+        if (resMedicos.error) {
+          throw new Error(
+            `Error en Perfiles Médicos: ${resMedicos.error.message}`,
+          );
+        }
+        if (resPagos.error) {
+          throw new Error(`Error en Pagos: ${resPagos.error.message}`);
+        }
+
+        const listaPsicologos: ProfesionalVerificacion[] = (
+          resPsicologos.data || []
+        ).map((p) => ({
+          profesional_id: p.psicologo_id,
+          tipo_rol: "psicologo",
+          nombres: p.nombres || "",
+          apellidos: p.apellidos || "",
+          especialidad: p.especialidad || null,
+          ciudad: p.ciudad || null,
+          registro_info: p.cedula ? `Cédula: ${p.cedula}` : null,
+          estado_verificacion: p.estado_verificacion || null,
+          url_documento: p.url_documento || null,
+        }));
+
+        const listaMedicos: ProfesionalVerificacion[] = (
+          resMedicos.data || []
+        ).map((m) => {
+          const partesReg = [
+            m.registro_senescyt ? `SENESCYT: ${m.registro_senescyt}` : null,
+            m.codigo_msp ? `MSP: ${m.codigo_msp}` : null,
+          ].filter(Boolean);
 
           return {
-            ...pago,
-            rol_profesional:
-              pago.medico_id && !pago.psicologo_id
-                ? ("medico" as const)
-                : ("psicologo" as const),
-            perfil_medico: medicoAsociado
-              ? {
-                  nombres: medicoAsociado.nombres,
-                  apellidos: medicoAsociado.apellidos,
-                }
-              : null,
-            planes: planAsociado
-              ? { id: planAsociado.id, nombre: planAsociado.nombre }
-              : null,
+            profesional_id: m.medico_id,
+            tipo_rol: "medico",
+            nombres: m.nombres || "",
+            apellidos: m.apellidos || "",
+            especialidad: m.especialidad || null,
+            ciudad: m.ciudad || null,
+            registro_info: partesReg.length > 0 ? partesReg.join(" · ") : null,
+            estado_verificacion: m.estado_verificacion || null,
+            url_documento: m.url_documento || null,
           };
         });
-        setPagos(pagosEnriquecidos);
-      }
 
-      const { data: dataTickets, error: errTickets } = await supabase
-        .from("soporte_tickets")
-        .select("*")
-        .order("creado_el", { ascending: false });
+        setProfesionales([...listaMedicos, ...listaPsicologos]);
 
-      if (errTickets) {
-        console.warn(
-          "Advertencia: No se pudo cargar la tabla de soporte_tickets",
-          errTickets,
-        );
-      } else if (dataTickets) {
-        setTickets(dataTickets);
+        const dataPlanes = resPlanes.data || [];
+        const dataMedicos = resMedicos.data || [];
+
+        if (resPagos.data) {
+          const pagosDB = resPagos.data as unknown as Array<
+            PagoSuscripcion & { entidad_id: string }
+          >;
+          const pagosEnriquecidos = pagosDB.map((pago) => {
+            const planAsociado = dataPlanes.find(
+              (plan) => plan.id === pago.entidad_id,
+            );
+            const medicoAsociado = pago.medico_id
+              ? dataMedicos.find((m) => m.medico_id === pago.medico_id)
+              : null;
+
+            return {
+              ...pago,
+              rol_profesional:
+                pago.medico_id && !pago.psicologo_id
+                  ? ("medico" as const)
+                  : ("psicologo" as const),
+              perfil_medico: medicoAsociado
+                ? {
+                    nombres: medicoAsociado.nombres || "",
+                    apellidos: medicoAsociado.apellidos || "",
+                  }
+                : null,
+              planes: planAsociado
+                ? { id: planAsociado.id, nombre: planAsociado.nombre }
+                : null,
+            };
+          });
+          setPagos(pagosEnriquecidos);
+        }
+
+        if (resTickets.error) {
+          console.warn(
+            "Advertencia: No se pudo cargar la tabla de soporte_tickets",
+            resTickets.error,
+          );
+        } else if (resTickets.data) {
+          setTickets(resTickets.data as TicketSoporte[]);
+        }
+
+        setErrorUI("");
+      } catch (err: unknown) {
+        console.error("Error al cargar la consola SuperAdmin:", err);
+        if (err instanceof Error) {
+          setErrorUI(`Error de sistema: ${err.message}`);
+        } else {
+          setErrorUI("Error al conectar con la base de datos.");
+        }
+      } finally {
+        setCargando(false);
       }
-    } catch (err: unknown) {
-      console.error("Error al cargar la consola SuperAdmin:", err);
-      if (err instanceof Error) {
-        setErrorUI(`Error de sistema: ${err.message}`);
-      } else {
-        setErrorUI("Error al conectar con la base de datos.");
-      }
-    } finally {
-      setCargando(false);
-    }
-  }, [router]);
+    },
+    [router],
+  );
 
   useEffect(() => {
     const inicializar = async () => {
-      await cargarDatosAdmin();
+      await cargarDatosAdmin(false);
     };
-    inicializar();
+    void inicializar();
   }, [cargarDatosAdmin]);
 
   const cambiarEstadoIdentidad = async (
-    id: string,
+    prof: ProfesionalVerificacion,
     nuevoEstado: "aprobado" | "rechazado",
   ) => {
+    const etiquetaRol = prof.tipo_rol === "medico" ? "médico" : "psicólogo";
     if (
       !confirm(
-        `¿Estás seguro de marcar este perfil clínico como ${nuevoEstado.toUpperCase()}?`,
+        `¿Estás seguro de marcar este perfil ${etiquetaRol} como ${nuevoEstado.toUpperCase()}?`,
       )
-    )
+    ) {
       return;
+    }
+
+    const accionKey = `${prof.tipo_rol}-${prof.profesional_id}`;
+    setProcesandoAccion(accionKey);
+    setErrorUI("");
+
     try {
+      const esMedico = prof.tipo_rol === "medico";
+      const tabla = esMedico ? "perfil_medico" : "perfil_psicologo";
+      const columnaId = esMedico ? "medico_id" : "psicologo_id";
+
+      const payload = esMedico
+        ? {
+            estado_verificacion: nuevoEstado,
+            updated_at: new Date().toISOString(),
+          }
+        : { estado_verificacion: nuevoEstado };
+
       const { error } = await supabase
-        .from("perfil_psicologo")
-        .update({ estado_verificacion: nuevoEstado })
-        .eq("psicologo_id", id);
+        .from(tabla)
+        .update(payload)
+        .eq(columnaId, prof.profesional_id);
+
       if (error) throw error;
-      cargarDatosAdmin();
-    } catch (err) {
+      await cargarDatosAdmin(false);
+    } catch (err: unknown) {
       console.error(err);
-      alert("Hubo un error al actualizar el estado clínico.");
+      setErrorUI(
+        err instanceof Error
+          ? `Error actualizando estado clínico: ${err.message}`
+          : "Hubo un error al actualizar el estado clínico.",
+      );
+    } finally {
+      setProcesandoAccion(null);
     }
   };
 
@@ -249,7 +328,7 @@ export default function SuperAdminHubPage() {
       if (!res.ok) throw new Error(data.error || "Error en el servidor");
 
       alert(`✅ Éxito: ${data.mensaje || "Operación completada"}`);
-      cargarDatosAdmin();
+      await cargarDatosAdmin(false);
     } catch (err: unknown) {
       console.error("Error capturado:", err);
       if (err instanceof Error) {
@@ -271,7 +350,7 @@ export default function SuperAdminHubPage() {
         .update({ estado: "resuelto" })
         .eq("id", id);
       if (error) throw error;
-      cargarDatosAdmin();
+      await cargarDatosAdmin(false);
     } catch (err: unknown) {
       console.error(err);
       alert("Error al actualizar el ticket.");
@@ -644,6 +723,12 @@ export default function SuperAdminHubPage() {
                 >
                   Verificados
                 </button>
+                <button
+                  onClick={() => setFiltroIdentidad("rechazado")}
+                  className={`px-5 py-2 rounded-xl text-sm font-bold transition-all ${filtroIdentidad === "rechazado" ? "bg-rose-100 text-rose-800" : "bg-white border border-slate-200 text-slate-600"}`}
+                >
+                  Rechazados
+                </button>
               </div>
 
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
@@ -660,7 +745,7 @@ export default function SuperAdminHubPage() {
                             Profesional
                           </th>
                           <th className="py-4 px-6 text-xs font-black text-slate-400 uppercase tracking-wider">
-                            Especialidad
+                            Especialidad / Registro
                           </th>
                           <th className="py-4 px-6 text-xs font-black text-slate-400 uppercase tracking-wider">
                             Documento
@@ -671,75 +756,107 @@ export default function SuperAdminHubPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {profesionalesFiltrados.map((prof) => (
-                          <tr
-                            key={prof.psicologo_id}
-                            className="hover:bg-slate-50/50 transition-colors"
-                          >
-                            <td className="py-5 px-6">
-                              <p className="font-bold text-slate-900">
-                                {prof.nombres && prof.apellidos
-                                  ? `${prof.nombres} ${prof.apellidos}`
-                                  : "Sin Nombre"}
-                              </p>
-                              <p className="text-xs font-medium text-slate-500">
-                                Ciudad: {prof.ciudad}
-                              </p>
-                            </td>
-                            <td className="py-5 px-6 text-sm font-bold text-slate-700">
-                              {prof.especialidad}
-                            </td>
-                            <td className="py-5 px-6">
-                              <button
-                                onClick={() =>
-                                  abrirVisorSeguro(
-                                    prof.url_documento || "",
-                                    prof.nombres || "Documento",
-                                    "documentos_verificacion",
-                                  )
-                                }
-                                className="text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors border border-blue-100"
-                              >
-                                Ver Título
-                              </button>
-                            </td>
-                            <td className="py-5 px-6 text-right">
-                              {!prof.estado_verificacion ||
-                              prof.estado_verificacion === "pendiente" ? (
-                                <div className="flex justify-end gap-2">
-                                  <button
-                                    onClick={() =>
-                                      cambiarEstadoIdentidad(
-                                        prof.psicologo_id,
-                                        "aprobado",
-                                      )
-                                    }
-                                    className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-black px-4 py-2 rounded-lg transition-colors"
+                        {profesionalesFiltrados.map((prof) => {
+                          const rowKey = `${prof.tipo_rol}-${prof.profesional_id}`;
+                          const ocupada = procesandoAccion === rowKey;
+                          return (
+                            <tr
+                              key={rowKey}
+                              className="hover:bg-slate-50/50 transition-colors"
+                            >
+                              <td className="py-5 px-6">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-bold text-slate-900">
+                                    {prof.nombres || prof.apellidos
+                                      ? `${prof.nombres} ${prof.apellidos}`.trim()
+                                      : "Sin Nombre"}
+                                  </p>
+                                  <span
+                                    className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                                      prof.tipo_rol === "medico"
+                                        ? "bg-teal-100 text-teal-700"
+                                        : "bg-indigo-100 text-indigo-700"
+                                    }`}
                                   >
-                                    Otorgar Insignia
-                                  </button>
-                                  <button
-                                    onClick={() =>
-                                      cambiarEstadoIdentidad(
-                                        prof.psicologo_id,
-                                        "rechazado",
-                                      )
-                                    }
-                                    className="bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold px-3 py-2 rounded-lg transition-colors"
-                                  >
-                                    Rechazar
-                                  </button>
+                                    {prof.tipo_rol === "medico"
+                                      ? "Médico"
+                                      : "Psicólogo"}
+                                  </span>
                                 </div>
-                              ) : (
-                                <span
-                                  className={`text-xs font-black ${prof.estado_verificacion === "aprobado" ? "text-emerald-600" : "text-rose-500"}`}
-                                >
-                                  {prof.estado_verificacion.toUpperCase()}
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
+                                <p className="text-xs font-medium text-slate-500 mt-0.5">
+                                  Ciudad: {prof.ciudad || "No registrada"}
+                                </p>
+                              </td>
+                              <td className="py-5 px-6">
+                                <p className="text-sm font-bold text-slate-700">
+                                  {prof.especialidad || "Sin especialidad"}
+                                </p>
+                                {prof.registro_info && (
+                                  <p className="text-xs font-mono text-slate-500 mt-0.5">
+                                    {prof.registro_info}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-5 px-6">
+                                {prof.url_documento ? (
+                                  <button
+                                    onClick={() =>
+                                      abrirVisorSeguro(
+                                        prof.url_documento!,
+                                        `${prof.nombres} ${prof.apellidos}`.trim() ||
+                                          "Documento",
+                                        "documentos_verificacion",
+                                      )
+                                    }
+                                    className="text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors border border-blue-100"
+                                  >
+                                    Ver Título
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-slate-400 font-medium">
+                                    Sin documento
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-5 px-6 text-right">
+                                {!prof.estado_verificacion ||
+                                prof.estado_verificacion === "pendiente" ? (
+                                  <div className="flex justify-end gap-2">
+                                    <button
+                                      onClick={() =>
+                                        cambiarEstadoIdentidad(prof, "aprobado")
+                                      }
+                                      disabled={ocupada}
+                                      className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-black px-4 py-2 rounded-lg transition-colors disabled:opacity-50"
+                                    >
+                                      {ocupada
+                                        ? "Guardando..."
+                                        : "Otorgar Insignia"}
+                                    </button>
+                                    <button
+                                      onClick={() =>
+                                        cambiarEstadoIdentidad(
+                                          prof,
+                                          "rechazado",
+                                        )
+                                      }
+                                      disabled={ocupada}
+                                      className="bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold px-3 py-2 rounded-lg transition-colors disabled:opacity-50"
+                                    >
+                                      Rechazar
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span
+                                    className={`text-xs font-black ${prof.estado_verificacion === "aprobado" ? "text-emerald-600" : "text-rose-500"}`}
+                                  >
+                                    {prof.estado_verificacion.toUpperCase()}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
