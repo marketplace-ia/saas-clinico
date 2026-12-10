@@ -34,13 +34,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${BASE_URL}/registro`,
       lastModified,
       changeFrequency: "monthly",
-      priority: 0.8,
-    },
-    {
-      url: `${BASE_URL}/login`,
-      lastModified,
-      changeFrequency: "monthly",
-      priority: 0.5,
+      priority: 0.6,
     },
   ];
 }

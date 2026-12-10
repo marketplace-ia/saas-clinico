@@ -1,9 +1,28 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
   typescript: {
-    // 🟢 CORRECCIÓN: Cambiado a false para detectar errores críticos antes del despliegue a producción
     ignoreBuildErrors: false,
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        has: [
+          {
+            type: "host",
+            value: "(?<host>.*\\.vercel\\.app)",
+          },
+        ],
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow",
+          },
+        ],
+      },
+    ];
   },
 };
 
-module.exports = nextConfig; // o "export default nextConfig;" si es .mjs
+export default nextConfig;

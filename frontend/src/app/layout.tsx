@@ -11,9 +11,6 @@ export const metadata: Metadata = {
   description:
     "Plataforma integral de salud y bienestar para médicos, psicólogos y profesionales de la salud. Gestión clínica, agendamiento, expedientes y facturación.",
   applicationName: "Clinesfera",
-  alternates: {
-    canonical: "./",
-  },
   icons: {
     icon: [
       { url: "/logo-clinesfera.png", type: "image/png", sizes: "192x192" },
