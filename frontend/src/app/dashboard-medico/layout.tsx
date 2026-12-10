@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { useRouter, usePathname } from "next/navigation";
-import SidebarMedico from "../components/SidebarMedico"; // 🟢 Ya importamos el menú exclusivo médico
+import SidebarMedico from "../components/SidebarMedico";
 import Link from "next/link";
 import { AssistantProvider } from "../../lib/assistant/ChatContext";
 import AssistantWidget from "../components/AssistantWidget";
@@ -20,6 +20,7 @@ export default function DashboardMedicoLayout({
   const [estadoValidacion, setEstadoValidacion] = useState<string | null>(null);
   const [tieneDocs, setTieneDocs] = useState(false);
   const [estadoSaaS, setEstadoSaaS] = useState<string | null>(null);
+  const [esModoDemo, setEsModoDemo] = useState(false);
 
   useEffect(() => {
     let activo = true;
@@ -38,9 +39,12 @@ export default function DashboardMedicoLayout({
         }
 
         // ==========================================
-        // 🟢 EL PASE VIP PARA EL TOUR INTERACTIVO MÉDICO
+        // EL PASE VIP PARA EL TOUR INTERACTIVO MÉDICO (SOLO LECTURA)
         // ==========================================
-        if (session.user.email === "demo-medico@clinesfera.com") {
+        if (
+          session.user.email?.toLowerCase() === "demo-medico@clinesfera.com"
+        ) {
+          setEsModoDemo(true);
           setTieneDocs(true);
           setEstadoValidacion("aprobado");
           setEstadoSaaS("active");
@@ -108,6 +112,11 @@ export default function DashboardMedicoLayout({
   const cerrarSesion = async () => {
     await supabase.auth.signOut();
     router.push("/");
+  };
+
+  const salirYCrearCuenta = async () => {
+    await supabase.auth.signOut();
+    router.push("/registro");
   };
 
   if (cargando) {
@@ -276,8 +285,25 @@ export default function DashboardMedicoLayout({
   return (
     <AssistantProvider userRole="medico">
       <div className="min-h-screen bg-slate-50 flex">
-        <SidebarMedico /> {/* 🟢 El menú ya es exclusivo para doctores */}
+        <SidebarMedico />
         <main className="flex-1 ml-64 min-h-screen overflow-y-auto bg-slate-50 relative">
+          {esModoDemo && (
+            <div className="bg-slate-900 text-white text-xs sm:text-sm py-2.5 px-6 flex flex-wrap justify-between items-center gap-3 z-40 sticky top-0 border-b border-slate-800">
+              <span className="font-semibold flex items-center gap-2">
+                <span className="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                Modo Tour Interactivo (Solo Lectura): estás explorando
+                Clinesfera como invitado. Ningún cambio se guardará.
+              </span>
+              <button
+                type="button"
+                onClick={salirYCrearCuenta}
+                className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-3.5 py-1.5 rounded-lg text-xs font-black transition-colors shrink-0"
+              >
+                Crear Cuenta Gratis
+              </button>
+            </div>
+          )}
+
           {estadoSaaS === "grace_period" && (
             <div className="bg-amber-500 text-amber-950 font-bold text-sm py-2 px-6 flex justify-between items-center z-40 sticky top-0">
               <span className="flex items-center gap-2">

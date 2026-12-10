@@ -2,6 +2,14 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { User } from "@supabase/supabase-js";
 
+const CORREOS_DEMO = new Set([
+  "demo@clinesfera.com",
+  "demo-medico@clinesfera.com",
+]);
+
+const esUsuarioDemo = (email?: string | null) =>
+  Boolean(email && CORREOS_DEMO.has(email.toLowerCase()));
+
 const esRolEquipoAdmin = (rol: string) =>
   rol === "equipo_administrativo" || rol === "secretaria";
 
@@ -72,8 +80,47 @@ export async function proxy(request: NextRequest) {
       console.error("[PROXY DIAGNÓSTICO] El servidor no pudo autenticar:", e);
     }
 
-    // VÍA LIBRE PARA APIs
+    // Si es una petición a /api/* con Bearer token sin cookies, verificar el token
+    if (!user && currentPath.startsWith("/api/")) {
+      const authHeader = request.headers.get("authorization");
+      if (authHeader?.startsWith("Bearer ")) {
+        try {
+          const bearerToken = authHeader.slice(7).trim();
+          const tokenRes = await Promise.race([
+            Promise.resolve(supabase.auth.getUser(bearerToken)),
+            timeout(8000),
+          ]);
+          user = tokenRes.data?.user || null;
+        } catch (e) {
+          console.error("[PROXY DIAGNÓSTICO] Fallo verificando Bearer:", e);
+        }
+      }
+    }
+
+    // APIs: vía libre para usuarios reales, pero SOLO LECTURA para cuentas demo
     if (currentPath.startsWith("/api/")) {
+      if (esUsuarioDemo(user?.email)) {
+        const metodo = request.method.toUpperCase();
+        const esEscritura = ["POST", "PUT", "PATCH", "DELETE"].includes(metodo);
+        const esRutaAsistente =
+          currentPath.startsWith("/api/asistente") ||
+          currentPath.startsWith("/api/assistant") ||
+          currentPath.startsWith("/api/chat");
+        const esOAuthCalendario = currentPath.startsWith(
+          "/api/calendario/conectar",
+        );
+
+        if ((esEscritura && !esRutaAsistente) || esOAuthCalendario) {
+          return NextResponse.json(
+            {
+              error:
+                "Modo Tour Interactivo (solo lectura): esta acción está deshabilitada. Crea tu cuenta gratuita para guardar cambios reales.",
+            },
+            { status: 403 },
+          );
+        }
+      }
+
       return supabaseResponse;
     }
 

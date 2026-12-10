@@ -136,6 +136,20 @@ export default function RegistroPage() {
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session && session.user?.email) {
         const correoUser = session.user.email;
+        const correoLower = correoUser.toLowerCase();
+
+        if (correoLower === "demo-medico@clinesfera.com") {
+          localStorage.removeItem("Clinesfera_registro_rol");
+          router.push("/dashboard-medico");
+          return;
+        }
+
+        if (correoLower === "demo@clinesfera.com") {
+          localStorage.removeItem("Clinesfera_registro_rol");
+          router.push("/dashboard-psicologo");
+          return;
+        }
+
         const rolPendiente = localStorage.getItem("Clinesfera_registro_rol");
 
         let rolFinal = "paciente";
@@ -227,10 +241,9 @@ export default function RegistroPage() {
     setIngresandoDemo(true);
     setError("");
     try {
-      localStorage.setItem("Clinesfera_registro_rol", tipoCuenta);
+      localStorage.removeItem("Clinesfera_registro_rol");
 
       const { error } = await supabase.auth.signInWithPassword({
-        // Si elige Médico, usamos una cuenta demo médica
         email:
           tipoCuenta === "medico"
             ? "demo-medico@clinesfera.com"
