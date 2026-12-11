@@ -19,7 +19,7 @@ interface AuthTranslation {
   googleBtn: string;
   tabPatient: string;
   tabDoc: string;
-  tabMedic: string; // 🟢 Nueva traducción
+  tabMedic: string;
 }
 
 const translations: Record<LangType, AuthTranslation> = {
@@ -116,13 +116,13 @@ const translations: Record<LangType, AuthTranslation> = {
 };
 
 export default function RegistroPage() {
-  // 🟢 Añadimos "medico" a los tipos de cuenta permitidos
   const [tipoCuenta, setTipoCuenta] = useState<
     "paciente" | "psicologo" | "medico"
   >("paciente");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [mensajeExito, setMensajeExito] = useState("");
   const [cargando, setCargando] = useState(false);
   const [ingresandoDemo, setIngresandoDemo] = useState(false);
   const router = useRouter();
@@ -150,36 +150,40 @@ export default function RegistroPage() {
           return;
         }
 
-        const rolPendiente = localStorage.getItem("Clinesfera_registro_rol");
+        const rolGuardadoLocal = localStorage.getItem(
+          "Clinesfera_registro_rol",
+        );
+        const rolMetadata =
+          typeof session.user.user_metadata?.rol === "string"
+            ? session.user.user_metadata.rol
+            : null;
+        const rolPendiente = rolGuardadoLocal || rolMetadata;
 
         let rolFinal = "paciente";
 
-        if (rolPendiente) {
-          try {
+        try {
+          const { data: rolExistente } = await supabase
+            .from("roles_usuarios")
+            .select("rol")
+            .eq("correo", correoUser)
+            .maybeSingle();
+
+          if (rolExistente?.rol) {
+            rolFinal = rolExistente.rol;
+          } else if (rolPendiente) {
             await supabase
               .from("roles_usuarios")
               .upsert([{ correo: correoUser, rol: rolPendiente }], {
                 onConflict: "correo",
               });
             rolFinal = rolPendiente;
-          } catch (e) {
-            console.error("Error guardando rol nuevo:", e);
           }
-          localStorage.removeItem("Clinesfera_registro_rol");
-        } else {
-          try {
-            const { data } = await supabase
-              .from("roles_usuarios")
-              .select("rol")
-              .eq("correo", correoUser)
-              .single();
-            if (data && data.rol) rolFinal = data.rol;
-          } catch (e) {
-            console.error("Error leyendo rol existente:", e);
-          }
+        } catch (e) {
+          console.error("Error resolviendo rol de usuario:", e);
         }
 
-        // 🟢 Enrutador Inteligente
+        localStorage.removeItem("Clinesfera_registro_rol");
+
         if (rolFinal === "psicologo") {
           router.push("/dashboard-psicologo");
         } else if (rolFinal === "medico") {
@@ -196,6 +200,7 @@ export default function RegistroPage() {
     e.preventDefault();
     setCargando(true);
     setError("");
+    setMensajeExito("");
 
     try {
       localStorage.setItem("Clinesfera_registro_rol", tipoCuenta);
@@ -203,18 +208,35 @@ export default function RegistroPage() {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { rol: tipoCuenta, nombre: email.split("@")[0] } },
+        options: {
+          emailRedirectTo: `${window.location.origin}/registro`,
+          data: { rol: tipoCuenta, nombre: email.split("@")[0] },
+        },
       });
 
       if (signUpError)
         throw new Error(`Error al registrar: ${signUpError.message}`);
+
+      if (
+        data.user &&
+        data.user.identities &&
+        data.user.identities.length === 0
+      ) {
+        setError(
+          "Este correo ya está registrado en Clinesfera. Inicia sesión o recupera tu contraseña.",
+        );
+        return;
+      }
 
       if (data.session) {
         if (tipoCuenta === "psicologo") router.push("/dashboard-psicologo");
         else if (tipoCuenta === "medico") router.push("/dashboard-medico");
         else router.push("/dashboard-paciente");
       } else {
-        setError("Por favor, revisa tu correo para confirmar tu cuenta.");
+        setMensajeExito(
+          `¡Cuenta creada! Te enviamos un correo de verificación a ${email}. Ábrelo y haz clic en "Confirmar mi correo electrónico" para activar tu acceso (revisa también Spam o Promociones).`,
+        );
+        setPassword("");
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? `Error: ${err.message}` : t.error);
@@ -224,6 +246,8 @@ export default function RegistroPage() {
   };
 
   const handleGoogleAuth = async () => {
+    setError("");
+    setMensajeExito("");
     try {
       localStorage.setItem("Clinesfera_registro_rol", tipoCuenta);
       const { error } = await supabase.auth.signInWithOAuth({
@@ -240,6 +264,7 @@ export default function RegistroPage() {
   const handleTourVirtual = async () => {
     setIngresandoDemo(true);
     setError("");
+    setMensajeExito("");
     try {
       localStorage.removeItem("Clinesfera_registro_rol");
 
@@ -263,7 +288,6 @@ export default function RegistroPage() {
     }
   };
 
-  // Verificamos si es un profesional de la salud (para mostrar advertencias y botón VIP)
   const esProfesional = tipoCuenta === "psicologo" || tipoCuenta === "medico";
 
   return (
@@ -271,7 +295,7 @@ export default function RegistroPage() {
       dir={isRtl ? "rtl" : "ltr"}
       className="min-h-screen flex bg-white font-sans"
     >
-      {/* 🟢 LADO IZQUIERDO: Panel de Marketing */}
+      {/* LADO IZQUIERDO: Panel de Marketing */}
       <div className="hidden lg:flex lg:w-1/2 bg-linear-to-br from-indigo-900 via-indigo-800 to-slate-900 text-white p-12 flex-col justify-between relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500 rounded-full blur-3xl opacity-20 -mr-20 -mt-20"></div>
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-teal-500 rounded-full blur-3xl opacity-20 -ml-20 -mb-20"></div>
@@ -373,7 +397,7 @@ export default function RegistroPage() {
           </div>
         </div>
 
-        {/* 🟢 BLOQUE DE CONTACTO */}
+        {/* BLOQUE DE CONTACTO */}
         <div className="relative z-10 bg-white/5 border border-white/10 p-6 rounded-2xl backdrop-blur-md">
           <p className="text-sm font-bold text-white mb-1">
             ¿Representas a una clínica o institución?
@@ -416,7 +440,7 @@ export default function RegistroPage() {
         </div>
       </div>
 
-      {/* 🟢 LADO DERECHO: Formulario de Registro */}
+      {/* LADO DERECHO: Formulario de Registro */}
       <div className="w-full lg:w-1/2 flex flex-col justify-center px-6 lg:px-16 xl:px-24 bg-slate-50 relative overflow-y-auto py-12 lg:py-0">
         <div className="w-full max-w-md mx-auto">
           <div className="lg:hidden w-12 h-12 bg-linear-to-br from-indigo-500 to-teal-400 text-white rounded-xl flex items-center justify-center font-bold text-2xl shadow-lg mb-8">
@@ -436,7 +460,7 @@ export default function RegistroPage() {
             </Link>
           </p>
 
-          {/* 🟢 NUEVAS PESTAÑAS: 3 Opciones (Paciente, Psicólogo, Médico) */}
+          {/* PESTAÑAS: 3 Opciones (Paciente, Psicólogo, Médico) */}
           <div className="flex flex-col sm:flex-row bg-slate-200/50 p-1.5 rounded-xl mb-6 gap-1.5">
             <button
               type="button"
@@ -461,7 +485,7 @@ export default function RegistroPage() {
             </button>
           </div>
 
-          {/* 🟢 LA PUERTA MÁGICA: DISPONIBLE PARA AMBOS PROFESIONALES */}
+          {/* PUERTA DE TOUR INTERACTIVO */}
           {esProfesional && (
             <div className="mb-8 animate-in fade-in slide-in-from-top-4 duration-500">
               <button
@@ -495,7 +519,6 @@ export default function RegistroPage() {
                     </div>
                   </div>
 
-                  {/* 🟢 LINTER FIX: Se removió el primer 'flex' */}
                   {!ingresandoDemo && (
                     <div className="w-10 h-10 bg-white/20 rounded-full items-center justify-center backdrop-blur-sm shrink-0 group-hover:bg-white/30 transition-colors shadow-inner hidden sm:flex">
                       <svg
@@ -530,6 +553,12 @@ export default function RegistroPage() {
             {error && (
               <div className="bg-red-50 text-red-600 p-4 rounded-xl text-sm font-bold border border-red-100 select-text">
                 {error}
+              </div>
+            )}
+
+            {mensajeExito && (
+              <div className="bg-emerald-50 text-emerald-800 p-4 rounded-xl text-sm font-bold border border-emerald-200 select-text">
+                {mensajeExito}
               </div>
             )}
 
