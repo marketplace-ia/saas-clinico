@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "../../../lib/supabase";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -126,6 +126,7 @@ export default function RegistroPage() {
   const [cargando, setCargando] = useState(false);
   const [ingresandoDemo, setIngresandoDemo] = useState(false);
   const router = useRouter();
+  const procesandoSesionRef = useRef(false);
 
   const { lang, isRtl } = useLanguage();
   const t = translations[lang];
@@ -135,6 +136,9 @@ export default function RegistroPage() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session && session.user?.email) {
+        if (procesandoSesionRef.current) return;
+        procesandoSesionRef.current = true;
+
         const correoUser = session.user.email;
         const correoLower = correoUser.toLowerCase();
 
@@ -160,6 +164,7 @@ export default function RegistroPage() {
         const rolPendiente = rolGuardadoLocal || rolMetadata;
 
         let rolFinal = "paciente";
+        let esRegistroNuevo = false;
 
         try {
           const { data: rolExistente } = await supabase
@@ -170,19 +175,46 @@ export default function RegistroPage() {
 
           if (rolExistente?.rol) {
             rolFinal = rolExistente.rol;
-          } else if (rolPendiente) {
+          } else {
+            const rolNuevo = rolPendiente || "paciente";
             await supabase
               .from("roles_usuarios")
-              .upsert([{ correo: correoUser, rol: rolPendiente }], {
+              .upsert([{ correo: correoUser, rol: rolNuevo }], {
                 onConflict: "correo",
               });
-            rolFinal = rolPendiente;
+            rolFinal = rolNuevo;
+            esRegistroNuevo = true;
           }
         } catch (e) {
           console.error("Error resolviendo rol de usuario:", e);
         }
 
         localStorage.removeItem("Clinesfera_registro_rol");
+
+        const esProveedorGoogle =
+          session.user.app_metadata?.provider === "google" ||
+          Boolean(
+            session.user.identities?.some((id) => id.provider === "google"),
+          );
+
+        if (
+          esRegistroNuevo &&
+          esProveedorGoogle &&
+          session.user.user_metadata?.google_verificacion_enviada !== true
+        ) {
+          try {
+            await fetch("/api/auth/notificar-google", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ rol: rolFinal }),
+            });
+          } catch (mailErr) {
+            console.error(
+              "No se pudo enviar correo de confirmación Google:",
+              mailErr,
+            );
+          }
+        }
 
         if (rolFinal === "psicologo") {
           router.push("/dashboard-psicologo");
